@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Plonkle</title>
+<meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
+<meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
+<meta name="theme-color" content="#ff4b2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Plonkle">
+<meta property="og:title" content="Plonkle">
+<meta property="og:url" content="https://plonkle.app/">
+<meta property="og:description" content="Plonk letters. Make words. Beat your friends.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff4b2b'/%3E%3Crect x='14' y='14' width='36' height='36' rx='8' fill='%23f4f1ea'/%3E%3Ctext x='32' y='43' font-family='Arial' font-weight='900' font-size='28' text-anchor='middle' fill='%23141414'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#6a6a6a,#a5a5a5);--tile:light-dark(#efefef,#232323);--line:light-dark(#e2e2e2,#333);--acc:#ff4b2b;--ok:#12a150;--gold:#ffb400;--cream:#f4f1ea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button{font:inherit;min-height:44px;border:0;border-radius:12px;padding:0 16px;font-weight:600;cursor:pointer;background:var(--tile);color:var(--ink);touch-action:manipulation}
+button:active{transform:scale(.97)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #2b7bff;outline-offset:2px}
+input{font:inherit;font-size:17px;width:100%;min-height:50px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);color:var(--ink);user-select:text;-webkit-user-select:text}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column;gap:6px;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 12px)}
+.bar{display:flex;align-items:center;gap:10px}
+.st{display:flex;gap:14px;align-items:baseline;flex:1}
+.st b{font-size:24px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.st span{font-size:12px;color:var(--mute);margin-left:3px}
+.lvl{background:var(--ink);color:var(--bg);border-radius:8px;padding:3px 8px;font-weight:800;font-size:13px;align-self:center}
+.lvl.up{animation:bump .5s}
+@keyframes bump{40%{transform:scale(1.35);background:var(--gold);color:#141414}}
+.att{font-size:12px;color:var(--mute);align-self:center}
+.ic{width:44px;padding:0;font-size:18px;font-weight:800}
+.mid{display:flex;align-items:center;gap:8px}
+.mini{width:38px;height:38px;border-radius:9px;background:var(--tile);display:grid;place-items:center;font-weight:800;font-size:18px;text-transform:uppercase;position:relative}
+.mini:first-child{width:44px;height:44px}
+.mini small,.c small,.lt small{position:absolute;bottom:1px;right:4px;font-size:9px;font-weight:600;opacity:.55}
+.lab{font-size:11px;color:var(--mute);line-height:1;writing-mode:vertical-rl;transform:rotate(180deg)}
+.hold{border:2px dashed var(--mute);background:none;width:48px;height:48px;padding:0;min-height:0;font-size:20px;text-transform:uppercase;font-weight:800;line-height:1;border-radius:12px}
+.hold span{display:block;font-size:9px;color:var(--mute);font-weight:600;text-transform:none;margin-top:2px}
+.msg{flex:1;font-weight:600;font-size:14px;text-align:right;line-height:1.2}
+.msg.good{color:var(--ok)}.msg.bad{color:var(--acc)}
+.play{flex:1;min-height:0;display:flex;justify-content:center}
+.col{position:relative;height:100%;aspect-ratio:5/8.5;max-width:100%;display:flex;flex-direction:column;gap:5px}
+.ghost,.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.ghost{padding:0 7px;flex:0 0 auto}
+.ghost div{aspect-ratio:1.2;border-radius:10px;display:grid;place-items:center;cursor:pointer}
+.ghost div.on{background:var(--acc);color:#fff;font-weight:800;font-size:clamp(18px,5.4vh,32px);text-transform:uppercase;box-shadow:0 4px 0 #c23218;animation:hov .15s}
+@keyframes hov{from{transform:translateY(-8px);opacity:.3}}
+.timer{height:8px;border-radius:4px;background:var(--tile);overflow:hidden;flex:0 0 auto}
+.timer i{display:block;height:100%;background:var(--ok);width:100%;border-radius:4px}
+.timer.warn{animation:pulse .5s infinite alternate}
+@keyframes pulse{to{opacity:.4}}
+.board{flex:1;min-height:0;grid-template-rows:repeat(7,minmax(0,1fr));background:#1b1b1f;padding:7px;border-radius:16px;overflow:hidden}
+.c{border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:clamp(16px,4.6vh,30px);text-transform:uppercase;position:relative;cursor:pointer}
+.c.e{background:#2a2a30}.c.e.on{background:#36363f}.c.e.risk{background:#4a2424}
+.c.f{background:var(--cream);color:#141414;box-shadow:inset 0 -3px 0 #d6d0c2}
+.c.new{background:#ffe08a}
+.c.fall{animation:fall .2s cubic-bezier(.5,0,.9,.6)}
+@keyframes fall{from{transform:translateY(calc(var(--n) * -108%))}}
+.c.hit{background:var(--ok);color:#fff;box-shadow:none;animation:hit .33s}
+@keyframes hit{50%{transform:scale(1.15)}100%{transform:scale(.2);opacity:0}}
+.board.shake{animation:sh .25s}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.pop{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-weight:800;font-size:36px;color:var(--gold);text-shadow:0 2px 0 #000;pointer-events:none;animation:up 1s forwards;z-index:4;white-space:nowrap;text-align:center;line-height:1}
+.pop small{display:block;font-size:16px;color:#fff}
+@keyframes up{to{transform:translate(-50%,-80px);opacity:0}}
+.go{background:var(--ink);color:var(--bg)}
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 20px);background:var(--bg);overflow:auto;animation:fade .2s;user-select:none}
+.sheet[hidden]{display:none}
+.sheet.top{place-items:start center}
+@keyframes fade{from{opacity:0}}
+.card{width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.card h2{margin:0;font-size:30px;font-weight:800;line-height:1.05}
+.card p{margin:0;color:var(--mute)}
+.card form{display:flex;flex-direction:column;gap:8px}
+.sheet.menu{background:var(--acc);color:#fff}
+.sheet.menu p{color:rgba(255,255,255,.88)}
+.sheet.menu button{background:rgba(0,0,0,.2);color:#fff}
+.sheet.menu button.go{background:#fff;color:var(--acc);font-size:18px;min-height:56px}
+.sheet.menu input{background:#fff;color:#141414;border-color:#fff}
+.sheet.menu .err{color:#fff;background:rgba(0,0,0,.25)}
+.logo{display:flex;gap:5px;justify-content:center;margin-bottom:4px}
+.lt{width:clamp(36px,11vw,54px);aspect-ratio:1;border-radius:10px;background:var(--cream);color:#141414;display:grid;place-items:center;font-weight:800;font-size:clamp(20px,6.6vw,32px);position:relative;box-shadow:inset 0 -4px 0 #d6d0c2;animation:drop .5s cubic-bezier(.3,1.5,.5,1) backwards}
+.lt:nth-child(2){animation-delay:.08s}.lt:nth-child(3){animation-delay:.16s}.lt:nth-child(4){animation-delay:.24s}.lt:nth-child(5){animation-delay:.32s}.lt:nth-child(6){animation-delay:.4s}.lt:nth-child(7){animation-delay:.48s}
+@keyframes drop{from{transform:translateY(-120px);opacity:0}}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:rgba(0,0,0,.15);border-radius:12px;padding:8px 4px}
+.stats b{display:block;font-size:22px;font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.stats span{font-size:12px;opacity:.88}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.apple{background:#000!important;color:#fff!important;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px}
+.or{display:flex;align-items:center;gap:10px;font-size:13px;opacity:.85}.or::before,.or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.4}
+.err{color:var(--acc);font-weight:600;font-size:14px;border-radius:8px;padding:0 6px}.err:empty{display:none}
+.hint{font-size:13px;text-align:left;min-height:18px}
+.fine{font-size:12px;opacity:.8}
+.steps{display:grid;gap:10px;text-align:left}
+.steps div{display:flex;gap:12px;align-items:flex-start}
+.steps i{flex:none;width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;font-style:normal;font-weight:800;display:grid;place-items:center}
+.big{font-size:64px;font-weight:800;color:var(--acc);line-height:1;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;background:var(--gold);color:#141414;font-weight:800;border-radius:8px;padding:2px 10px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-height:84px;overflow:hidden}
+.chips span{background:var(--tile);border-radius:6px;padding:2px 7px;text-transform:uppercase;font-size:13px;font-weight:600}
+.chips span.top{background:var(--gold);color:#141414}
+.hd{display:flex;align-items:center;gap:10px;text-align:left}
+.hd h2{flex:1;font-size:26px;overflow-wrap:anywhere}
+.back{padding:0 12px;font-size:15px}
+.sec{text-align:left;font-weight:800;font-size:13px;color:var(--mute);margin-top:6px}
+.list{display:flex;flex-direction:column;gap:6px}
+.item{display:flex;align-items:center;gap:10px;background:var(--tile);border-radius:12px;padding:10px 12px;text-align:left;min-height:56px;width:100%}
+.item>div{flex:1}
+.item b{display:block;font-weight:700;overflow-wrap:anywhere}
+.item span{font-size:13px;color:var(--mute)}
+.item.me{outline:2px solid var(--acc)}
+.rk{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--bg)}
+.rk.r1{background:var(--gold);color:#141414}.rk.r2{background:#c9ced6;color:#141414}.rk.r3{background:#d9a273;color:#141414}
+.sc{text-align:right;flex:none!important}
+.sc b{font-size:20px;font-variant-numeric:tabular-nums}
+.sm{min-height:36px;padding:0 12px;font-size:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--tile);border-radius:12px;padding:4px;gap:4px}
+.tabs button{min-height:38px;background:none}
+.tabs button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.inl{flex-direction:row!important}.inl input{flex:1}.inl button{flex:none}
+.danger{color:var(--acc)!important}
+.dot{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#fff;color:var(--acc);font-size:12px;font-weight:800;margin-left:6px;padding:0 6px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;z-index:30;animation:fade .2s;max-width:90vw;text-align:center}
+.spin{width:28px;height:28px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;margin:20px auto;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(1turn)}}
+</style>
+<div class="app" id="app">
+<div class="bar">
+<div class="st"><div><b id="d-score">0</b><span>pts</span></div><div><b id="d-best">0</b><span>best</span></div><span class="lvl" id="d-lvl">Lv 1</span><span class="att" id="d-att"></span></div>
+<button class="ic" id="pause" type="button" aria-label="Pause">II</button>
+</div>
+<div class="mid"><button class="hold" id="d-hold" type="button" aria-label="Hold letter"><b id="d-held">&nbsp;</b><span>hold</span></button><span class="lab">next</span><div id="d-q" class="mid"></div><div class="msg" id="d-msg" aria-live="polite"></div></div>
+<div class="play"><div class="col" id="d-wrap">
+<div class="ghost" id="d-ghost"></div>
+<div class="timer" id="d-tbar"><i id="d-timer"></i></div>
+<div class="board" id="d-board"></div>
+</div></div>
+</div>
+<div class="sheet menu" id="sheet"><div class="card"><div class="spin"></div></div></div>
+<script id="words" type="application/json">__WORDS__</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script>
+/* ===== SETUP: paste your Supabase project details here (Project Settings > API) ===== */
+const CONFIG={
+  SUPABASE_URL:'',        // e.g. 'https://abcdefgh.supabase.co'
+  SUPABASE_ANON_KEY:'',   // the "anon public" key
+  APPLE_SIGN_IN:false     // set to true once Apple is enabled in Supabase > Authentication > Providers
+};
+/* ================================================================================ */
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st={get(k,v){try{const x=localStorage.getItem('plonkle-'+k);return x==null?v:JSON.parse(x)}catch(e){return v}},set(k,v){try{localStorage.setItem('plonkle-'+k,JSON.stringify(v))}catch(e){}}};
+const msg=(t,c)=>{const m=$('#d-msg');m.textContent=t;m.className='msg'+(c?' '+c:'')};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const buzz=p=>{try{st.get('haptics',true)&&navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const DICT=new Set(JSON.parse($('#words').textContent));
+const sheet=$('#sheet');
+const here=()=>location.origin+location.pathname;
+const DEMO=!(CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY);
+
+/* ===== backend: Supabase ===== */
+function supaApi(){
+ const sb=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
+ const rpc=async(fn,args)=>{const{data,error}=await sb.rpc(fn,args||{});if(error)throw new Error(error.message||'Something went wrong');return data};
+ const ok=r=>{if(r.error)throw new Error(r.error.message);return r.data};
+ return{
+  apple:CONFIG.APPLE_SIGN_IN,
+  user:async()=>(await sb.auth.getSession()).data.session?.user||null,
+  sendCode:async email=>ok(await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:here()}})),
+  verifyCode:async(email,token)=>ok(await sb.auth.verifyOtp({email,token,type:'email'})),
+  signInApple:async()=>ok(await sb.auth.signInWithOAuth({provider:'apple',options:{redirectTo:here()}})),
+  signOut:async()=>{await sb.auth.signOut()},
+  usernameAvailable:u=>rpc('username_available',{p_username:u}),
+  saveProfile:(u,n)=>rpc('save_profile',{p_username:u,p_display_name:n}),
+  home:()=>rpc('home'),
+  createGroup:n=>rpc('create_group',{p_name:n}),
+  myGroups:()=>rpc('my_groups'),
+  renameGroup:(g,n)=>rpc('rename_group',{p_group:g,p_name:n}),
+  invite:(g,u)=>rpc('invite_user',{p_group:g,p_username:u}),
+  myInvites:()=>rpc('my_invites'),
+  respond:(i,a)=>rpc('respond_invite',{p_invite:i,p_accept:a}),
+  joinByCode:c=>rpc('join_by_code',{p_code:c}),
+  leave:g=>rpc('leave_group',{p_group:g}),
+  removeMember:(g,u)=>rpc('remove_member',{p_group:g,p_user:u}),
+  deleteGroup:g=>rpc('delete_group',{p_group:g}),
+  board:g=>rpc('group_board',{p_group:g}),
+  startPlay:m=>rpc('start_play',{p_mode:m}),
+  updatePlay:(id,s,w,l,lg,f)=>rpc('update_play',{p_id:id,p_score:s,p_words:w,p_level:l,p_longest:lg,p_final:f})
+ }}
+
+/* ===== backend: demo (no server, stored on this device, with sample friends) ===== */
+function demoApi(){
+ const dk=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+ let db=st.get('demo',null);
+ if(!db){const t=dk();db={session:false,users:{alex:{u:'alex',n:'Alex'},sam:{u:'sam',n:'Sam'},priya:{u:'priya',n:'Priya'}},
+  groups:[{id:'g1',name:'Pub quiz crew',code:'demo-quiz',owner:'alex',members:['alex','sam','priya']}],invites:[{id:'i1',g:'g1',from:'alex'}],
+  plays:[{uid:'alex',mode:'daily',date:t,score:340},{uid:'alex',mode:'daily',date:t,score:212},{uid:'sam',mode:'daily',date:t,score:186},{uid:'alex',mode:'endless',date:'x',score:910},{uid:'sam',mode:'endless',date:'x',score:640},{uid:'priya',mode:'endless',date:'x',score:1180}],n:1}}
+ const save=()=>st.set('demo',db),lag=()=>wait(180),E=m=>{throw new Error(m)};
+ const prof=()=>db.users.me||null,mine=uid=>db.plays.filter(p=>p.uid===uid);
+ const today=uid=>mine(uid).filter(p=>p.mode==='daily'&&p.date===dk());
+ const max=a=>a.length?Math.max(...a.map(p=>p.score)):null;
+ const uidOf=u=>Object.keys(db.users).find(k=>db.users[k].u===u);
+ const grp=g=>db.groups.find(x=>x.id===g)||E('Group not found');
+ const member=g=>{const x=grp(g);if(!x.members.includes('me'))E('You are not in this group');return x};
+ const clean=u=>String(u).trim().replace(/^@+/,'').toLowerCase();
+ return{demo:true,apple:true,
+  user:async()=>db.session?{id:'me'}:null,
+  sendCode:async e=>{await lag();if(!/^\S+@\S+\.\S+$/.test(e))E('Please enter a valid email')},
+  verifyCode:async(e,c)=>{await lag();if(!/^\d{6}$/.test(c))E('Enter the 6-digit code');db.session=true;save()},
+  signInApple:async()=>{await lag();db.session=true;save();boot()},
+  signOut:async()=>{db.session=false;save()},
+  usernameAvailable:async u=>{u=clean(u);return /^[a-z0-9_]{3,20}$/.test(u)&&!Object.entries(db.users).some(([k,v])=>k!=='me'&&v.u===u)},
+  saveProfile:async(u,n)=>{await lag();u=clean(u);n=String(n).trim();if(!/^[a-z0-9_]{3,20}$/.test(u))E('Usernames are 3 to 20 letters, numbers or underscores');if(!n)E('Please enter your name');if(Object.entries(db.users).some(([k,v])=>k!=='me'&&v.u===u))E('That username is taken');db.users.me={u,n:n.slice(0,40)};save()},
+  home:async()=>{await lag();const p=prof();return{profile:p&&{username:p.u,display_name:p.n},daily_used:today('me').length,daily_best:max(today('me'))||0,best:max(mine('me'))||0,played:mine('me').length,invites:db.invites.length}},
+  createGroup:async n=>{await lag();n=String(n).trim();if(!n||n.length>40)E('Group names are 1 to 40 characters');const id='g'+(++db.n)+Date.now();db.groups.push({id,name:n,code:'demo-'+id,owner:'me',members:['me']});save();return id},
+  myGroups:async()=>{await lag();return db.groups.filter(g=>g.members.includes('me')).map(g=>({id:g.id,name:g.name,invite_code:g.code,is_owner:g.owner==='me',members:g.members.length}))},
+  renameGroup:async(g,n)=>{const x=grp(g);if(x.owner!=='me')E('Only the group owner can rename it');x.name=String(n).trim().slice(0,40);save()},
+  invite:async(g,u)=>{await lag();member(g);u=clean(u);const id=uidOf(u);if(!id)E(`No player called @${u}. In the demo, try alex, sam or priya.`);if(grp(g).members.includes(id))E(`@${u} is already in this group`);
+   if(id!=='me'){grp(g).members.push(id)}save()},
+  myInvites:async()=>{await lag();return db.invites.map(i=>({id:i.id,group_name:grp(i.g).name,inviter:db.users[i.from].u}))},
+  respond:async(i,a)=>{await lag();const x=db.invites.find(v=>v.id===i)||E('That invite has gone');db.invites=db.invites.filter(v=>v!==x);if(a&&!grp(x.g).members.includes('me'))grp(x.g).members.push('me');save();return x.g},
+  joinByCode:async c=>{await lag();const g=db.groups.find(x=>x.code===c)||E('That invite link is not valid');if(!g.members.includes('me'))g.members.push('me');save();return g.id},
+  leave:async g=>{const x=grp(g);x.members=x.members.filter(m=>m!=='me');if(x.owner==='me'){if(x.members.length)x.owner=x.members[0];else db.groups=db.groups.filter(v=>v!==x)}save()},
+  removeMember:async(g,u)=>{const x=grp(g);if(x.owner!=='me')E('Only the group owner can remove players');x.members=x.members.filter(m=>m!==u);save()},
+  deleteGroup:async g=>{const x=grp(g);if(x.owner!=='me')E('Only the group owner can delete it');db.groups=db.groups.filter(v=>v!==x);save()},
+  board:async g=>{await lag();const x=member(g);return x.members.map(id=>({user_id:id,username:db.users[id].u,display_name:db.users[id].n,today_best:max(today(id)),today_attempts:today(id).length,all_time:max(mine(id))||0,is_me:id==='me',is_owner:id===x.owner}))},
+  startPlay:async m=>{await lag();if(m==='daily'&&today('me').length>=3)E('No daily attempts left today. New game at midnight.');const p={id:'p'+Date.now(),uid:'me',mode:m,date:m==='daily'?dk():'x',score:0};db.plays.push(p);save();return p.id},
+  updatePlay:async(id,s)=>{const p=db.plays.find(v=>v.id===id);if(p){p.score=s;save()}},
+  reset:()=>{st.set('demo',null);location.reload()}
+ }}
+const api=DEMO?demoApi():window.supabase?supaApi():null;
+
+/* ===== sound ===== */
+let ac=null;const muted=()=>st.get('mute',false);
+function tone(f,d=.08,type='square',vol=.05){if(muted())return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=vol;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+const chime=n=>[523,659,784,1047].slice(0,Math.min(4,1+n)).forEach((f,i)=>setTimeout(()=>tone(f,.16,'triangle',.08),i*70));
+function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+
+/* ===== game ===== */
+const R=7,C=5,T0=13000,TSTEP=800,TMIN=3000;
+const LV={a:1,b:3,c:3,d:2,e:1,f:4,g:2,h:4,i:1,j:8,k:5,l:1,m:3,n:1,o:1,p:3,q:10,r:1,s:1,t:1,u:1,v:4,w:4,x:8,y:4,z:10};
+const VW={e:12,a:9,o:8,i:8,u:4},CW={t:9,n:8,s:8,r:8,l:6,h:5,d:5,c:4,m:4,p:4,g:3,b:3,f:3,y:3,w:2,k:2,v:1,x:.3,j:.3,z:.3,q:.2};
+const pick=o=>{let x=Math.random()*Object.values(o).reduce((a,b)=>a+b);for(const k in o){x-=o[k];if(x<=0)return k}return 'e'};
+const empty=()=>Array.from({length:R},()=>Array(C).fill(''));
+let D={g:empty(),q:['',''],cur:'',hold:'',score:0,shown:0,words:[],nw:0,level:1,tmax:T0,t:T0,hover:2,canHold:false,over:true,last:-1,anim:{}};
+let ME=null,HOME={daily_used:0,daily_best:0,best:0,played:0,invites:0},GROUPS=[],CUR=null,busy=false;
+function nextL(){const f=D.g.flat().filter(Boolean);const v=f.filter(x=>'aeiou'.includes(x)).length;let pv=.4;if(f.length>4){const fr=v/f.length;if(fr<.3)pv=.8;else if(fr>.55)pv=.15}return Math.random()<pv?pick(VW):pick(CW)}
+function newGame(mode,playId){D={mode,playId,g:empty(),score:0,shown:0,words:[],nw:0,level:1,tmax:T0,t:T0,tick:4,hover:2,hold:'',canHold:true,started:false,busy:false,over:false,paused:false,last:-1,flash:null,anim:{},bestCombo:0};
+ D.cur=nextL();D.q=[nextL(),nextL()];close();draw();
+ $('#d-att').textContent=mode==='daily'?`Daily ${HOME.daily_used}/3`:'Endless';
+ msg(mode==='daily'?`Attempt ${HOME.daily_used} of 3. Tap a column.`:'Endless. Tap a column.')}
+const longest=()=>D.words.reduce((a,w)=>w.length>a.length?w:a,'');
+function sync(final){if(!D.playId)return Promise.resolve();return api.updatePlay(D.playId,D.score,D.nw,D.level,longest(),!!final).catch(()=>{})}
+function find(){const mark=new Set(),found=[],lines=[];
+ for(let r=0;r<R;r++)lines.push([...Array(C)].map((_,c)=>[r,c]));for(let c=0;c<C;c++)lines.push([...Array(R)].map((_,r)=>[r,c]));
+ for(const L of lines){let hit=null;
+  for(let len=L.length;len>=3&&!hit;len--)for(let s=0;s+len<=L.length;s++){const cells=L.slice(s,s+len);const w=cells.map(([r,c])=>D.g[r][c]).join('');if(w.length===len&&DICT.has(w)){hit={w,cells};break}}
+  if(hit){found.push(hit.w);hit.cells.forEach(([r,c])=>mark.add(r*C+c))}}
+ return{found,mark}}
+function grav(){const anim={};for(let c=0;c<C;c++){const col=[];for(let r=R-1;r>=0;r--)if(D.g[r][c])col.push([D.g[r][c],r]);
+  for(let r=R-1,i=0;r>=0;r--,i++){const it=col[i];D.g[r][c]=it?it[0]:'';if(it&&r!==it[1])anim[r*C+c]=r-it[1]}}D.anim=anim}
+const full=c=>!!D.g[0][c];
+function drop(c){if(D.over||D.busy||D.paused)return;
+ if(full(c)){const b=$('#d-board');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');tone(110,.12);buzz(40);return}
+ let r=R-1;while(D.g[r][c])r--;D.g[r][c]=D.cur;D.cur=D.q.shift();D.q.push(nextL());D.canHold=true;D.hover=c;D.last=r*C+c;D.anim={[r*C+c]:r+1};
+ D.started=true;tone(330,.05);buzz(8);resolve()}
+async function resolve(){D.busy=true;let combo=0;draw();
+ for(;;){const{found,mark}=find();if(!found.length)break;if(!combo)await wait(140);combo++;D.flash=mark;D.anim={};draw();await wait(330);
+  let pts=0;found.forEach(w=>{pts+=[...w].reduce((s,ch)=>s+LV[ch],0)*w.length*combo;D.words.unshift(w);D.nw++});D.score+=pts;
+  const p=document.createElement('div');p.className='pop';p.innerHTML=`+${pts}${combo>1?`<small>combo x${combo}</small>`:''}`;$('#d-wrap').appendChild(p);setTimeout(()=>p.remove(),1000);
+  chime(combo);buzz(combo>1?[20,40,20]:20);mark.forEach(k=>D.g[Math.floor(k/C)][k%C]='');D.q.unshift(D.cur);D.q.length=2;D.cur=found[found.length-1].slice(-1);
+  D.flash=null;D.last=-1;grav();msg(found.join(' + ').toUpperCase(),'good');draw();await wait(220)}
+ if(combo)sync(false);
+ D.bestCombo=Math.max(D.bestCombo,combo);
+ const lv=1+Math.floor(D.nw/4);if(lv>D.level){D.level=lv;msg(`Level ${lv}. Faster now.`,'good');tone(880,.2,'triangle',.08);const l=$('#d-lvl');l.classList.remove('up');void l.offsetWidth;l.classList.add('up')}
+ D.tmax=Math.max(TMIN,T0-(D.level-1)*TSTEP);D.t=D.tmax;D.tick=4;D.busy=false;
+ if(D.g.every(row=>row.every(Boolean)))end();draw()}
+function holdIt(){if(D.over||D.busy||D.paused||!D.canHold)return;if(D.hold){[D.hold,D.cur]=[D.cur,D.hold]}else{D.hold=D.cur;D.cur=D.q.shift();D.q.push(nextL())}D.canHold=false;tone(440,.05);buzz(8);draw()}
+function draw(){const on=c=>c===D.hover&&!D.over;
+ $('#d-ghost').innerHTML=[...Array(C)].map((_,c)=>`<div data-c="${c}" class="${on(c)?'on':''}">${on(c)?esc(D.cur):''}</div>`).join('');
+ $('#d-board').innerHTML=D.g.flatMap((row,r)=>row.map((x,c)=>{const k=r*C+c;let cls;
+  if(!x)cls='e'+(r===0&&D.g[1][c]&&!D.over?' risk':on(c)?' on':'');else cls='f'+(D.flash&&D.flash.has(k)?' hit':k===D.last?' new':'')+(D.anim[k]?' fall':'');
+  return `<div class="c ${cls}" data-c="${c}"${D.anim[k]?` style="--n:${D.anim[k]}"`:''}>${x?esc(x)+`<small>${LV[x]}</small>`:''}</div>`})).join('');
+ D.anim={};
+ $('#d-q').innerHTML=D.q.map(x=>`<div class="mini">${esc(x)}${x?`<small>${LV[x]}</small>`:''}</div>`).join('');
+ $('#d-held').textContent=D.hold||' ';$('#d-hold').disabled=!D.canHold||D.over;
+ $('#d-best').textContent=Math.max(HOME.best||0,D.score);$('#d-lvl').textContent='Lv '+D.level}
+setInterval(()=>{if(D.shown!==D.score){D.shown+=Math.max(1,Math.ceil((D.score-D.shown)/5));if(D.shown>D.score)D.shown=D.score;$('#d-score').textContent=D.shown}},30);
+
+/* ===== screens ===== */
+function open(html,cls=''){sheet.className='sheet '+cls;sheet.innerHTML=`<div class="card">${html}</div>`;sheet.hidden=false;sheet.scrollTop=0}
+function close(){sheet.hidden=true;sheet.innerHTML=''}
+const logo=w=>`<div class="logo">${[...w].map(ch=>`<div class="lt">${ch}<small>${LV[ch.toLowerCase()]}</small></div>`).join('')}</div>`;
+const loading=(cls='menu')=>open('<div class="spin"></div>',cls);
+const appleSvg='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.4-.6 3.1-1.5z"/></svg>';
+
+function scrAuth(){open(`${logo('PLONKLE')}<p style="font-size:18px">Plonk letters. Make words. Beat your friends.</p>
+ ${api.apple?`<button class="apple" data-a="apple">${appleSvg}Continue with Apple</button><div class="or">or use your email</div>`:''}
+ <form data-f="email"><input type="email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required aria-label="Email"><button class="go">Email me a sign-in code</button><div class="err"></div></form>
+ <p class="fine">No password needed. We only use your email to sign you in.</p>${api.demo?'<p class="fine">Demo mode: no server connected yet, so everything stays on this device.</p>':''}`,'menu')}
+function scrCode(email){open(`${logo('PLONKLE')}<h2>Check your email</h2><p>We sent a 6-digit code to <b>${esc(email)}</b>.${api.demo?' In the demo, any 6 digits work.':''}</p>
+ <form data-f="code" data-x="${esc(email)}"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456" required aria-label="Code" style="text-align:center;font-size:26px;letter-spacing:.3em"><button class="go">Sign in</button><div class="err"></div></form>
+ <div class="row2"><button data-a="resend" data-x="${esc(email)}">Send again</button><button data-a="auth">Use another email</button></div>`,'menu');setTimeout(()=>sheet.querySelector('input')?.focus(),50)}
+function scrProfile(first){const p=ME||{};open(`${first?logo('PLONKLE')+'<h2>Set up your profile</h2><p>Friends find you by your username.</p>':'<div class="hd"><button class="back" data-a="settings">‹ Back</button><h2>Your profile</h2></div>'}
+ <form data-f="profile" data-x="${first?1:''}"><input name="name" autocomplete="given-name" placeholder="Your name" required maxlength="40" value="${esc(p.display_name)}" aria-label="Name">
+ <input name="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="username" required maxlength="20" value="${esc(p.username)}" aria-label="Username"><div class="hint" id="u-hint">3 to 20 letters, numbers or underscores.</div>
+ <button class="go">${first?"Let's play":'Save'}</button><div class="err"></div></form>`,first?'menu':'top')}
+function scrMenu(){const left=Math.max(0,3-HOME.daily_used);
+ open(`${logo('PLONKLE')}<p style="font-size:18px">Hi ${esc(ME?.display_name||'there')}. Plonk letters, make words.</p>
+ <div class="stats"><div><b>${HOME.daily_used?HOME.daily_best:'-'}</b><span>today's best</span></div><div><b>${HOME.best||0}</b><span>all-time best</span></div><div><b>${HOME.played||0}</b><span>games</span></div></div>
+ <button class="go" data-a="daily" ${left?'':'disabled'}>${left?`Play today's game · ${left} of 3 left`:'No daily tries left. Back at midnight.'}</button>
+ <div class="row2"><button data-a="endless">Endless</button><button data-a="groups">Groups${HOME.invites?`<span class="dot">${HOME.invites}</span>`:''}</button></div>
+ <div class="row2"><button data-a="howto">How to play</button><button data-a="settings">Settings</button></div>${api.demo?'<p class="fine">Demo mode: no server connected yet, so everything stays on this device.</p>':''}`,'menu')}
+function howto(back){open(`<h2>How to play</h2>
+ <div class="steps"><div><i>1</i><span>Tap a column to drop the <b style="color:var(--acc)">red letter</b> into it.</span></div>
+ <div><i>2</i><span>Spell real words of 3+ letters, left to right or top to bottom. They clear.</span></div>
+ <div><i>3</i><span>A cleared word hands you its <b>last letter</b> next. Chain clears for combos.</span></div>
+ <div><i>4</i><span>Points are letter values × length × combo. Long words with rare letters pay best.</span></div>
+ <div><i>5</i><span>Use <b>hold</b> to save a letter for later. If the timer runs out, the letter drops for you. It speeds up every 4 words.</span></div>
+ <div><i>6</i><span>The daily game gives you <b>3 tries</b> with fresh letters each time. Your best counts on your groups' leaderboards.</span></div></div>
+ <button class="go" data-a="${back}">${back==='resume'?'Back to game':'Got it'}</button>`)}
+function scrSettings(){open(`<div class="hd"><button class="back" data-a="menu">‹ Menu</button><h2>Settings</h2></div>
+ <div class="list"><button class="item" data-a="profile"><div><b>${esc(ME?.display_name)}</b><span>@${esc(ME?.username)} · edit profile</span></div><span>›</span></button></div>
+ <div class="row2"><button data-a="sound">${muted()?'Sound off':'Sound on'}</button><button data-a="haptics">${st.get('haptics',true)?'Vibration on':'Vibration off'}</button></div>
+ <button data-a="signout">Sign out</button>${api.demo?'<button data-a="resetdemo" class="danger">Reset demo data</button>':''}`,'top')}
+async function loadGroups(){GROUPS=await api.myGroups()}
+async function scrGroups(){loading('top');
+ try{const[inv]=await Promise.all([api.myInvites(),loadGroups()]);HOME.invites=inv.length;
+  open(`<div class="hd"><button class="back" data-a="menu">‹ Menu</button><h2>Groups</h2></div>
+  ${inv.length?`<div class="sec">Invites</div><div class="list">${inv.map(i=>`<div class="item"><div><b>${esc(i.group_name)}</b><span>@${esc(i.inviter)} invited you</span></div><button class="go sm" data-a="accept" data-x="${esc(i.id)}">Join</button><button class="sm" data-a="decline" data-x="${esc(i.id)}">No</button></div>`).join('')}</div>`:''}
+  <div class="sec">Your groups</div>
+  ${GROUPS.length?`<div class="list">${GROUPS.map(g=>`<button class="item" data-a="group" data-x="${esc(g.id)}"><div><b>${esc(g.name)}</b><span>${g.members} player${g.members===1?'':'s'}${g.is_owner?' · you run it':''}</span></div><span>›</span></button>`).join('')}</div>`:'<p style="text-align:left">No groups yet. Start one and invite your friends.</p>'}
+  <div class="sec">Start a group</div>
+  <form data-f="newgroup" class="inl"><input name="name" placeholder="Group name" maxlength="40" required aria-label="Group name"><button class="go">Create</button></form><div class="err" id="g-err"></div>`,'top')}
+ catch(e){scrError(e,'menu')}}
+async function scrGroup(gid,tab='today'){CUR=gid;loading('top');
+ try{if(!GROUPS.some(g=>g.id===gid))await loadGroups();const g=GROUPS.find(x=>x.id===gid);if(!g)return scrGroups();
+  const rows=await api.board(gid);const t=tab==='today';
+  rows.sort(t?(a,b)=>(b.today_best??-1)-(a.today_best??-1)||a.display_name.localeCompare(b.display_name):(a,b)=>b.all_time-a.all_time||a.display_name.localeCompare(b.display_name));
+  let rank=0,prev=null;
+  const list=rows.map((r,i)=>{const v=t?r.today_best:r.all_time;if(v!==prev){rank=i+1;prev=v}const played=t?r.today_best!=null:r.all_time>0;
+   const dots=t?'●'.repeat(r.today_attempts)+'○'.repeat(Math.max(0,3-r.today_attempts)):'';
+   return `<div class="item${r.is_me?' me':''}"><i class="rk${played&&rank<4?' r'+rank:''}">${played?rank:'-'}</i><div><b>${esc(r.display_name)}${r.is_owner?' <span>· owner</span>':''}</b><span>@${esc(r.username)}</span></div><div class="sc"><b>${played?v:'-'}</b><span>${t?dots:'best'}</span></div>${g.is_owner&&!r.is_me?`<button class="sm" data-a="remove" data-x="${esc(r.user_id)}" aria-label="Remove ${esc(r.display_name)}">✕</button>`:''}</div>`}).join('');
+  open(`<div class="hd"><button class="back" data-a="groups">‹ Groups</button><h2>${esc(g.name)}</h2></div>
+  <div class="tabs"><button data-a="tab" data-x="today" aria-pressed="${t}">Today</button><button data-a="tab" data-x="all" aria-pressed="${!t}">All time</button></div>
+  <div class="list">${list}</div>
+  <p class="fine" style="text-align:left">${t?'Best of 3 daily tries. Dots show tries used. Resets at midnight UK time.':'Highest score in any game, daily or endless.'}</p>
+  <div class="sec">Invite friends</div>
+  <form data-f="invite" class="inl"><input name="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@username" required aria-label="Friend's username"><button class="go">Invite</button></form><div class="err"></div>
+  <button data-a="link" data-x="${esc(g.invite_code)}">Share invite link</button>
+  <div class="row2" style="margin-top:12px"><button data-a="leave" class="danger">Leave group</button>${g.is_owner?'<button data-a="delgroup" class="danger">Delete group</button>':''}</div>`,'top')}
+ catch(e){scrError(e,'groups')}}
+function scrError(e,back='menu'){open(`<h2>Hmm.</h2><p>${esc(e.message||e)}</p><button class="go" data-a="${back}">Back</button>`)}
+function pauseMenu(){if(D.over)return;D.paused=true;
+ open(`<h2>Paused</h2><p>${D.score} points · level ${D.level}</p><button class="go" data-a="resume">Resume</button><div class="row2"><button data-a="howto-r">How to play</button><button data-a="sound">${muted()?'Sound off':'Sound on'}</button></div><button data-a="quit">End game</button>`)}
+async function end(){D.over=true;const long=longest();tone(196,.4,'sawtooth',.05);buzz([60,60,120]);draw();
+ const prevBest=HOME.best||0;await sync(true);try{HOME=await api.home();ME=HOME.profile}catch(e){}
+ const isBest=D.score>prevBest&&D.score>0,left=Math.max(0,3-HOME.daily_used),daily=D.mode==='daily';
+ const share=`Plonkle ${daily?new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'endless'}: ${D.score} pts\n${D.nw} words · level ${D.level}${long?` · longest ${long.toUpperCase()}`:''}${D.bestCombo>1?` · combo x${D.bestCombo}`:''}${location.protocol==='https:'?'\n'+here():''}`;
+ await wait(500);
+ open(`<h2>${daily?`Try ${HOME.daily_used} of 3 done`:'Board full'}</h2>${isBest?'<div><span class="badge">New all-time best</span></div>':''}<div class="big">${D.score}</div>
+ <p>${D.nw} word${D.nw===1?'':'s'} · level ${D.level}${D.bestCombo>1?` · best combo x${D.bestCombo}`:''}${daily?`<br>Today's best: <b>${HOME.daily_best}</b>`:''}</p>
+ ${D.words.length?`<div class="chips">${D.words.map(w=>`<span class="${w===long?'top':''}">${esc(w)}</span>`).join('')}</div>`:''}
+ ${daily?(left?`<button class="go" data-a="daily">Try again · ${left} left</button>`:`<button class="go" data-a="groups">See the leaderboards</button>`):`<button class="go" data-a="endless">Play again</button>`}
+ <div class="row2"><button data-a="share">Share score</button><button data-a="${daily&&left?'groups':'menu'}">${daily&&left?'Leaderboards':'Menu'}</button></div>${daily&&left?'<button data-a="menu">Menu</button>':''}`);sheet._share=share}
+async function doShare(btn,text){try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text);btn.textContent='Copied'}catch(e){toast(text)}}
+async function startGame(mode){if(busy)return;busy=true;try{const id=await api.startPlay(mode);if(mode==='daily')HOME.daily_used++;newGame(mode,id)}catch(e){toast(e.message)}finally{busy=false}}
+async function boot(){loading();
+ if(!api)return open(`<h2>Can't connect</h2><p>Check your internet connection and try again.</p><button class="go" data-a="boot">Try again</button>`,'menu');
+ const qs=new URLSearchParams(location.search);const j=qs.get('join');if(j){st.set('join',j);qs.delete('join');history.replaceState(null,'',location.pathname+(qs.toString()?'?'+qs:'')+location.hash)}
+ try{if(!(await api.user()))return scrAuth();HOME=await api.home();ME=HOME.profile;if(!ME)return scrProfile(true);await afterLogin()}
+ catch(e){open(`<h2>Can't connect</h2><p>${esc(e.message)}</p><button class="go" data-a="boot">Try again</button>`,'menu')}}
+async function afterLogin(){draw();const j=st.get('join',null);
+ if(j){st.set('join',null);try{const gid=await api.joinByCode(j);await loadGroups();toast(`You joined ${GROUPS.find(g=>g.id===gid)?.name||'the group'}`);return scrGroup(gid)}catch(e){toast(e.message)}}
+ if(!st.get('seen',0)){st.set('seen',1);return howto('menu')}
+ scrMenu()}
+
+/* ===== forms ===== */
+const FORMS={
+ email:async v=>{const e=v.email.trim();await api.sendCode(e);scrCode(e)},
+ code:async(v,f)=>{await api.verifyCode(f.dataset.x,v.code.trim());HOME=await api.home();ME=HOME.profile;ME?afterLogin():scrProfile(true)},
+ profile:async(v,f)=>{await api.saveProfile(v.username,v.name);HOME=await api.home();ME=HOME.profile;f.dataset.x?afterLogin():(toast('Profile saved'),scrSettings())},
+ newgroup:async v=>{const id=await api.createGroup(v.name);await loadGroups();scrGroup(id)},
+ invite:async(v,f)=>{const u=v.username.trim().replace(/^@+/,'');await api.invite(CUR,u);toast(api.demo?`@${u} joined (demo)`:`Invite sent to @${u}`);api.demo?scrGroup(CUR):f.reset()}
+};
+sheet.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button'),er=f.querySelector('.err')||f.nextElementSibling;if(busy)return;busy=true;if(b)b.disabled=true;if(er&&er.classList.contains('err'))er.textContent='';
+ try{await FORMS[f.dataset.f](Object.fromEntries(new FormData(f)),f)}catch(x){if(er&&er.classList.contains('err')&&er.isConnected)er.textContent=x.message;else toast(x.message)}finally{busy=false;if(b&&b.isConnected)b.disabled=false}});
+let ut=0;
+sheet.addEventListener('input',e=>{if(e.target.name!=='username'||!$('#u-hint'))return;const el=e.target;el.value=el.value.toLowerCase().replace(/[^a-z0-9_]/g,'');clearTimeout(ut);const h=$('#u-hint');
+ if(el.value.length<3){h.textContent='3 to 20 letters, numbers or underscores.';h.style.color='';return}
+ ut=setTimeout(async()=>{try{const ok=el.value===(ME?.username)||await api.usernameAvailable(el.value);if(!h.isConnected)return;h.textContent=ok?`@${el.value} is available`:`@${el.value} is taken`;h.style.color=ok?'var(--ok)':'var(--acc)';if(sheet.classList.contains('menu'))h.style.color='#fff'}catch(x){}},350)});
+
+/* ===== actions ===== */
+const confirmTap=b=>{if(b.dataset.c==='1')return true;b.dataset.c='1';b.textContent='Tap again to confirm';setTimeout(()=>{if(b.isConnected)delete b.dataset.c},4000);return false};
+const ACT={
+ boot,auth:scrAuth,menu:scrMenu,settings:scrSettings,profile:()=>scrProfile(false),groups:scrGroups,
+ group:x=>scrGroup(x),tab:x=>scrGroup(CUR,x),howto:()=>howto('menu'),'howto-r':()=>howto('resume'),
+ daily:()=>startGame('daily'),endless:()=>startGame('endless'),
+ apple:async()=>{try{await api.signInApple()}catch(e){toast(e.message)}},
+ resend:async x=>{try{await api.sendCode(x);toast('Code sent again')}catch(e){toast(e.message)}},
+ accept:async x=>{const gid=await api.respond(x,true);await loadGroups();toast('Joined');scrGroup(gid)},
+ decline:async x=>{await api.respond(x,false);scrGroups()},
+ link:async(x,b)=>{const url=here()+'?join='+encodeURIComponent(x);await doShare(b,`Join my Plonkle group "${GROUPS.find(g=>g.id===CUR)?.name}": ${url}`)},
+ leave:async(x,b)=>{if(!confirmTap(b))return;await api.leave(CUR);toast('You left the group');scrGroups()},
+ delgroup:async(x,b)=>{if(!confirmTap(b))return;await api.deleteGroup(CUR);toast('Group deleted');scrGroups()},
+ remove:async(x,b)=>{if(!confirmTap(b)){b.textContent='Remove?';return}await api.removeMember(CUR,x);scrGroup(CUR,'all')},
+ resume:()=>{D.paused=false;close()},
+ quit:async()=>{if(D.started){D.paused=false;await end()}else{D.over=true;scrMenu()}},
+ share:(x,b)=>doShare(b,sheet._share||''),
+ sound:(x,b)=>{st.set('mute',!muted());b.textContent=muted()?'Sound off':'Sound on';tone(600,.05)},
+ haptics:(x,b)=>{const h=!st.get('haptics',true);st.set('haptics',h);b.textContent=h?'Vibration on':'Vibration off';buzz(20)},
+ signout:async(x,b)=>{if(!confirmTap(b))return;await api.signOut();ME=null;scrAuth()},
+ resetdemo:(x,b)=>{if(confirmTap(b))api.reset()}
+};
+sheet.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const fn=ACT[b.dataset.a];if(!fn)return;tone(600,.03);
+ try{await fn(b.dataset.x,b)}catch(x){toast(x.message||'Something went wrong')}});
+
+/* ===== input ===== */
+const tap=e=>{const t=e.target.closest('[data-c]');if(!t)return;e.preventDefault();drop(+t.dataset.c)};
+$('#d-board').addEventListener('pointerdown',tap);$('#d-ghost').addEventListener('pointerdown',tap);
+$('#d-hold').addEventListener('click',holdIt);$('#pause').addEventListener('click',pauseMenu);
+addEventListener('keydown',e=>{if(!sheet.hidden){if(e.key==='Escape'&&!D.over&&D.paused){D.paused=false;close()}return}
+ if(e.key==='ArrowLeft'){D.hover=Math.max(0,D.hover-1);draw();e.preventDefault()}else if(e.key==='ArrowRight'){D.hover=Math.min(C-1,D.hover+1);draw();e.preventDefault()}
+ else if(e.key===' '||e.key==='ArrowDown'){drop(D.hover);e.preventDefault()}else if(e.key==='h'||e.key==='H')holdIt();else if(e.key==='Escape'||e.key==='p')pauseMenu()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&D.started&&!D.over&&!D.paused){pauseMenu();sync(false)}});
+addEventListener('pagehide',()=>{if(D.started&&!D.over)sync(false)});
+
+/* ===== timer ===== */
+let lastTs=0;
+function loop(ts){const dt=lastTs?Math.min(100,ts-lastTs):0;lastTs=ts;
+ if(D.started&&!D.over&&!D.busy&&!D.paused){D.t-=dt;const s=Math.ceil(D.t/1000);if(s<D.tick&&s>0){D.tick=s;tone(1200,.03,'square',.03)}
+  if(D.t<=0){let c=D.hover;if(full(c)){const op=[...Array(C).keys()].filter(x=>!full(x)).sort((a,b)=>Math.abs(a-c)-Math.abs(b-c));c=op[0]}if(c!=null){msg('Too slow!','bad');drop(c)}}}
+ const f=D.started&&!D.over?Math.max(0,D.t/D.tmax):1;const bar=$('#d-timer');bar.style.width=f*100+'%';bar.style.background=f<.25?'var(--acc)':f<.55?'var(--gold)':'var(--ok)';$('#d-tbar').classList.toggle('warn',D.started&&!D.over&&!D.paused&&f<.25);
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+draw();boot();
+}
+</script>
+</body>
+</html>

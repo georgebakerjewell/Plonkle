@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-11.2">
+<meta name="plonkle-version" content="2026-12-11.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -154,7 +154,7 @@ input{font:inherit;font-size:17px;width:100%;min-height:50px;border:2px solid va
 </div>
 <div class="sheet menu" id="sheet"><div class="card"><div class="spin"></div></div></div>
 <script id="words" type="application/json">__WORDS__</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== SETUP: paste your Supabase project details here (Project Settings > API) ===== */
 const CONFIG={
@@ -177,9 +177,10 @@ const DEMO=!(CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY);
 
 /* ===== backend: Supabase ===== */
 function supaApi(){
- const sb=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
+ const sb=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
  const rpc=async(fn,args)=>{const{data,error}=await sb.rpc(fn,args||{});if(error)throw new Error(error.message||'Something went wrong');return data};
  const ok=r=>{if(r.error)throw new Error(r.error.message);return r.data};
+ sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'&&waitingLink){waitingLink=false;setTimeout(boot,0)}});
  return{
   apple:CONFIG.APPLE_SIGN_IN,
   user:async()=>(await sb.auth.getSession()).data.session?.user||null,
@@ -222,7 +223,7 @@ function demoApi(){
  const clean=u=>String(u).trim().replace(/^@+/,'').toLowerCase();
  return{demo:true,apple:true,
   user:async()=>db.session?{id:'me'}:null,
-  sendCode:async e=>{await lag();if(!/^\S+@\S+\.\S+$/.test(e))E('Please enter a valid email')},
+  sendCode:async e=>{await lag();if(!/^\S+@\S+\.\S+$/.test(e))E('Please enter a valid email');setTimeout(()=>{if(waitingLink){db.session=true;save();waitingLink=false;boot()}},2500)},
   verifyCode:async(e,c)=>{await lag();if(!/^\d{6}$/.test(c))E('Enter the 6-digit code');db.session=true;save()},
   signInApple:async()=>{await lag();db.session=true;save();boot()},
   signOut:async()=>{db.session=false;save()},
@@ -260,7 +261,7 @@ const VW={e:12,a:9,o:8,i:8,u:4},CW={t:9,n:8,s:8,r:8,l:6,h:5,d:5,c:4,m:4,p:4,g:3,
 const pick=o=>{let x=Math.random()*Object.values(o).reduce((a,b)=>a+b);for(const k in o){x-=o[k];if(x<=0)return k}return 'e'};
 const empty=()=>Array.from({length:R},()=>Array(C).fill(''));
 let D={g:empty(),q:['',''],cur:'',hold:'',score:0,shown:0,words:[],nw:0,level:1,tmax:T0,t:T0,hover:2,canHold:false,over:true,last:-1,anim:{}};
-let ME=null,HOME={daily_used:0,daily_best:0,best:0,played:0,invites:0},GROUPS=[],CUR=null,busy=false;
+let waitingLink=false,ME=null,HOME={daily_used:0,daily_best:0,best:0,played:0,invites:0},GROUPS=[],CUR=null,busy=false;
 function nextL(){const f=D.g.flat().filter(Boolean);const v=f.filter(x=>'aeiou'.includes(x)).length;let pv=.4;if(f.length>4){const fr=v/f.length;if(fr<.3)pv=.8;else if(fr>.55)pv=.15}return Math.random()<pv?pick(VW):pick(CW)}
 function newGame(mode,playId){D={mode,playId,g:empty(),score:0,shown:0,words:[],nw:0,level:1,tmax:T0,t:T0,tick:4,hover:2,hold:'',canHold:true,started:false,busy:false,over:false,paused:false,last:-1,flash:null,anim:{},bestCombo:0};
  D.cur=nextL();D.q=[nextL(),nextL()];close();draw();
@@ -313,11 +314,11 @@ const appleSvg='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentCol
 
 function scrAuth(){open(`${logo('PLONKLE')}<p style="font-size:18px">Plonk letters. Make words. Beat your friends.</p>
  ${api.apple?`<button class="apple" data-a="apple">${appleSvg}Continue with Apple</button><div class="or">or use your email</div>`:''}
- <form data-f="email"><input type="email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required aria-label="Email"><button class="go">Email me a sign-in code</button><div class="err"></div></form>
+ <form data-f="email"><input type="email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required aria-label="Email"><button class="go">Email me a sign-in link</button><div class="err"></div></form>
  <p class="fine">No password needed. We only use your email to sign you in.</p>${api.demo?'<p class="fine">Demo mode: no server connected yet, so everything stays on this device.</p>':''}`,'menu')}
-function scrCode(email){open(`${logo('PLONKLE')}<h2>Check your email</h2><p>We sent a 6-digit code to <b>${esc(email)}</b>.${api.demo?' In the demo, any 6 digits work.':''}</p>
- <form data-f="code" data-x="${esc(email)}"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456" required aria-label="Code" style="text-align:center;font-size:26px;letter-spacing:.3em"><button class="go">Sign in</button><div class="err"></div></form>
- <div class="row2"><button data-a="resend" data-x="${esc(email)}">Send again</button><button data-a="auth">Use another email</button></div>`,'menu');setTimeout(()=>sheet.querySelector('input')?.focus(),50)}
+function scrCode(email){waitingLink=true;open(`${logo('PLONKLE')}<h2>Check your email</h2><p>We sent a sign-in link to <b>${esc(email)}</b>. Tap it on this phone and you're in.${api.demo?' (Demo: signing you in automatically in a moment.)':''}</p>
+ <div class="spin"></div><p class="fine">This screen updates by itself once you've tapped the link. Can't see it? Check your spam folder.</p>
+ <div class="row2"><button data-a="resend" data-x="${esc(email)}">Send again</button><button data-a="auth">Use another email</button></div>`,'menu')}
 function scrProfile(first){const p=ME||{};open(`${first?logo('PLONKLE')+'<h2>Set up your profile</h2><p>Friends find you by your username.</p>':'<div class="hd"><button class="back" data-a="settings">‹ Back</button><h2>Your profile</h2></div>'}
  <form data-f="profile" data-x="${first?1:''}"><input name="name" autocomplete="given-name" placeholder="Your name" required maxlength="40" value="${esc(p.display_name)}" aria-label="Name">
  <input name="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="username" required maxlength="20" value="${esc(p.username)}" aria-label="Username"><div class="hint" id="u-hint">3 to 20 letters, numbers or underscores.</div>
@@ -411,11 +412,11 @@ sheet.addEventListener('input',e=>{if(e.target.name!=='username'||!$('#u-hint'))
 /* ===== actions ===== */
 const confirmTap=b=>{if(b.dataset.c==='1')return true;b.dataset.c='1';b.textContent='Tap again to confirm';setTimeout(()=>{if(b.isConnected)delete b.dataset.c},4000);return false};
 const ACT={
- boot,auth:scrAuth,menu:scrMenu,settings:scrSettings,profile:()=>scrProfile(false),groups:scrGroups,
+ boot,auth:()=>{waitingLink=false;scrAuth()},menu:scrMenu,settings:scrSettings,profile:()=>scrProfile(false),groups:scrGroups,
  group:x=>scrGroup(x),tab:x=>scrGroup(CUR,x),howto:()=>howto('menu'),'howto-r':()=>howto('resume'),
  daily:()=>startGame('daily'),endless:()=>startGame('endless'),
  apple:async()=>{try{await api.signInApple()}catch(e){toast(e.message)}},
- resend:async x=>{try{await api.sendCode(x);toast('Code sent again')}catch(e){toast(e.message)}},
+ resend:async x=>{try{await api.sendCode(x);toast('Link sent again')}catch(e){toast(e.message)}},
  accept:async x=>{const gid=await api.respond(x,true);await loadGroups();toast('Joined');scrGroup(gid)},
  decline:async x=>{await api.respond(x,false);scrGroups()},
  link:async(x,b)=>{const url=here()+'?join='+encodeURIComponent(x);await doShare(b,`Join my Plonkle group "${GROUPS.find(g=>g.id===CUR)?.name}": ${url}`)},

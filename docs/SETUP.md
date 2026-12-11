@@ -8,11 +8,8 @@ Sign up at supabase.com and create a new project. Pick the London region if offe
 ## 2. Set up the database
 Go to **SQL Editor**, paste in all of `plonkle-supabase-setup.sql`, and press **Run**. It's safe to run again later.
 
-## 3. Email sign-in codes
-1. Go to **Authentication > Sign In / Providers** and check that Email is on.
-2. Go to **Authentication > Emails > Templates**. In both **Magic Link** and **Confirm signup**, add this line so people get a 6-digit code:
-   `<h2>Your Plonkle code: {{ .Token }}</h2>`
-   The game asks for the code. That works better than links on phones, especially when Plonkle is saved to the home screen.
+## 3. Email sign-in links
+In **Authentication > Sign In / Providers**, check that Email is on. Players get an email with a link and tap it to sign in. No code to type, and no template changes needed.
 
 ## 4. Your website address
 In **Authentication > URL Configuration**, set **Site URL** to `https://plonkle.app`. Under **Redirect URLs**, add `https://plonkle.app` and `https://www.plonkle.app`.

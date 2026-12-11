@@ -3,12 +3,13 @@
 -- Tables are locked down (row level security on). The app only talks to the
 -- database through the functions below, which check who is signed in.
 
-create extension if not exists citext;
+create schema if not exists extensions;
+create extension if not exists citext with schema extensions;
 
 -- ---------- Tables ----------
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
-  username citext unique not null check (username ~ '^[a-z0-9_]{3,20}$'),
+  username extensions.citext unique not null check (username ~ '^[a-z0-9_]{3,20}$'),
   display_name text not null check (char_length(display_name) between 1 and 40),
   created_at timestamptz not null default now()
 );
@@ -65,15 +66,15 @@ create policy "read own profile" on public.profiles for select using (id = auth.
 -- ---------- Helpers ----------
 -- The daily game resets at midnight UK time.
 create or replace function public.plonkle_today() returns date
-language sql stable as $$ select (now() at time zone 'Europe/London')::date $$;
+language sql stable set search_path = public as $$ select (now() at time zone 'Europe/London')::date $$;
 
 create or replace function public.is_member(p_group uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select exists (select 1 from group_members where group_id = p_group and user_id = auth.uid())
 $$;
 
 create or replace function public.require_profile() returns void
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = public, extensions as $$
 begin
   if auth.uid() is null then raise exception 'Please sign in'; end if;
   if not exists (select 1 from profiles where id = auth.uid()) then
@@ -83,13 +84,13 @@ end $$;
 
 -- ---------- Profile ----------
 create or replace function public.username_available(p_username text) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select lower(p_username) ~ '^[a-z0-9_]{3,20}$'
      and not exists (select 1 from profiles where username = lower(p_username)::citext and id is distinct from auth.uid())
 $$;
 
 create or replace function public.save_profile(p_username text, p_display_name text) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   if auth.uid() is null then raise exception 'Please sign in'; end if;
   p_username := lower(trim(both '@ ' from p_username));
@@ -111,7 +112,7 @@ end $$;
 
 -- One call for the home screen: profile, today's attempts, bests, pending invites.
 create or replace function public.home() returns json
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = public, extensions as $$
 declare r json;
 begin
   if auth.uid() is null then raise exception 'Please sign in'; end if;
@@ -128,7 +129,7 @@ end $$;
 
 -- ---------- Groups ----------
 create or replace function public.create_group(p_name text) returns uuid
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare gid uuid;
 begin
   perform require_profile();
@@ -143,7 +144,7 @@ begin
 end $$;
 
 create or replace function public.my_groups() returns table (id uuid, name text, invite_code text, is_owner boolean, members int)
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select g.id, g.name, g.invite_code, g.owner_id = auth.uid(),
          (select count(*)::int from group_members m2 where m2.group_id = g.id)
   from groups g
@@ -152,7 +153,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.rename_group(p_group uuid, p_name text) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   p_name := trim(p_name);
   if char_length(p_name) not between 1 and 40 then raise exception 'Group names are 1 to 40 characters'; end if;
@@ -161,7 +162,7 @@ begin
 end $$;
 
 create or replace function public.invite_user(p_group uuid, p_username text) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare uid uuid;
 begin
   perform require_profile();
@@ -180,7 +181,7 @@ begin
 end $$;
 
 create or replace function public.my_invites() returns table (id uuid, group_name text, inviter text)
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select i.id, g.name, p.username::text
   from group_invites i
   join groups g on g.id = i.group_id
@@ -190,7 +191,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.respond_invite(p_invite uuid, p_accept boolean) returns uuid
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare gid uuid;
 begin
   delete from group_invites where id = p_invite and invitee_id = auth.uid() returning group_id into gid;
@@ -203,7 +204,7 @@ end $$;
 
 -- Anyone with a group's invite link can join it.
 create or replace function public.join_by_code(p_code text) returns uuid
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare gid uuid;
 begin
   perform require_profile();
@@ -218,7 +219,7 @@ begin
 end $$;
 
 create or replace function public.leave_group(p_group uuid) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare nxt uuid;
 begin
   delete from group_members where group_id = p_group and user_id = auth.uid();
@@ -233,7 +234,7 @@ begin
 end $$;
 
 create or replace function public.remove_member(p_group uuid, p_user uuid) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   if not exists (select 1 from groups where id = p_group and owner_id = auth.uid()) then
     raise exception 'Only the group owner can remove players';
@@ -243,7 +244,7 @@ begin
 end $$;
 
 create or replace function public.delete_group(p_group uuid) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   delete from groups where id = p_group and owner_id = auth.uid();
   if not found then raise exception 'Only the group owner can delete it'; end if;
@@ -252,7 +253,7 @@ end $$;
 -- Leaderboard: everyone in the group with today's best, attempts used, and all-time best.
 create or replace function public.group_board(p_group uuid)
 returns table (user_id uuid, username text, display_name text, today_best int, today_attempts int, all_time int, is_me boolean, is_owner boolean)
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = public, extensions as $$
 #variable_conflict use_column
 begin
   if not is_member(p_group) then raise exception 'You are not in this group'; end if;
@@ -271,7 +272,7 @@ end $$;
 -- ---------- Plays ----------
 -- Starting a daily game uses one of the 3 attempts, even if it is abandoned.
 create or replace function public.start_play(p_mode text) returns uuid
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare n int; pid uuid;
 begin
   perform require_profile();
@@ -291,7 +292,7 @@ end $$;
 -- Called as the score grows and once at the end (p_final = true).
 create or replace function public.update_play(p_id uuid, p_score int, p_words int, p_level int, p_longest text, p_final boolean)
 returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   update plays set
     score = least(greatest(p_score, 0), 1000000),
@@ -316,3 +317,6 @@ grant execute on function public.plonkle_today, public.is_member, public.require
   public.leave_group, public.remove_member, public.delete_group, public.group_board,
   public.start_play, public.update_play
   to authenticated;
+
+-- Internal helpers are only used inside the functions above.
+revoke execute on function public.is_member(uuid), public.require_profile(), public.plonkle_today() from authenticated, anon, public;

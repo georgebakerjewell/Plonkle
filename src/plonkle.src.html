@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-11.5">
+<meta name="plonkle-version" content="2026-12-11.6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -257,7 +257,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 /* ===== game ===== */
 const R=7,C=5,T0=10000,TSTEP=400,TMIN=2500,PTS_PER_LEVEL=100;
 const LV={a:1,b:3,c:3,d:2,e:1,f:4,g:2,h:4,i:1,j:8,k:5,l:1,m:3,n:1,o:1,p:3,q:10,r:1,s:1,t:1,u:1,v:4,w:4,x:8,y:4,z:10};
-const VW={e:12,a:9,o:8,i:8,u:4},CW={t:9,n:8,s:8,r:8,l:6,h:5,d:5,c:4,m:4,p:4,g:3,b:3,f:3,y:3,w:2,k:2,v:1,x:.2,j:.2,z:.2,q:.1};
+const VW={e:12,a:9,o:8,i:8,u:4},CW={t:9,n:8,s:8,r:8,l:6,h:5,d:5,c:4,m:4,p:4,g:3,b:3,f:3,y:3,w:2,k:2,v:1,x:.3,j:.3,z:.3,q:.2};
 const pick=o=>{let x=Math.random()*Object.values(o).reduce((a,b)=>a+b);for(const k in o){x-=o[k];if(x<=0)return k}return 'e'};
 const empty=()=>Array.from({length:R},()=>Array(C).fill(''));
 let D={g:empty(),q:['',''],cur:'',hold:'',score:0,shown:0,words:[],nw:0,level:1,tmax:T0,t:T0,hover:2,canHold:false,over:true,last:-1,anim:{}};

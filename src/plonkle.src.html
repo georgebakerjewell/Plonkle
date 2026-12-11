@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-11.6">
+<meta name="plonkle-version" content="2026-12-11.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -202,6 +202,7 @@ function supaApi(){
   removeMember:(g,u)=>rpc('remove_member',{p_group:g,p_user:u}),
   deleteGroup:g=>rpc('delete_group',{p_group:g}),
   board:g=>rpc('group_board',{p_group:g}),
+  globalBoard:t=>rpc('global_board',{p_tab:t}),
   startPlay:m=>rpc('start_play',{p_mode:m}),
   updatePlay:(id,s,w,l,lg,f)=>rpc('update_play',{p_id:id,p_score:s,p_words:w,p_level:l,p_longest:lg,p_final:f})
  }}
@@ -241,6 +242,7 @@ function demoApi(){
   leave:async g=>{const x=grp(g);x.members=x.members.filter(m=>m!=='me');if(x.owner==='me'){if(x.members.length)x.owner=x.members[0];else db.groups=db.groups.filter(v=>v!==x)}save()},
   removeMember:async(g,u)=>{const x=grp(g);if(x.owner!=='me')E('Only the group owner can remove players');x.members=x.members.filter(m=>m!==u);save()},
   deleteGroup:async g=>{const x=grp(g);if(x.owner!=='me')E('Only the group owner can delete it');db.groups=db.groups.filter(v=>v!==x);save()},
+  globalBoard:async t=>{await lag();const all=Object.keys(db.users).map(id=>({user_id:id,username:db.users[id].u,display_name:db.users[id].n,today_best:max(today(id)),today_attempts:today(id).length,all_time:max(mine(id))||0,is_me:id==='me',is_owner:false}));const v=r=>t==='all'?r.all_time:(r.today_best??-1);all.sort((a,b)=>v(b)-v(a));let rk=0,pv=null;all.forEach((r,i)=>{if(v(r)!==pv){rk=i+1;pv=v(r)}r.rank=rk});return all.filter(r=>t==='all'?r.all_time>0:r.today_best!=null).concat(all.filter(r=>r.is_me&&(t==='all'?!r.all_time:r.today_best==null)))},
   board:async g=>{await lag();const x=member(g);return x.members.map(id=>({user_id:id,username:db.users[id].u,display_name:db.users[id].n,today_best:max(today(id)),today_attempts:today(id).length,all_time:max(mine(id))||0,is_me:id==='me',is_owner:id===x.owner}))},
   startPlay:async m=>{await lag();if(m==='daily'&&today('me').length>=3)E('No daily attempts left today. New game at midnight.');const p={id:'p'+Date.now(),uid:'me',mode:m,date:m==='daily'?dk():'x',score:0};db.plays.push(p);save();return p.id},
   updatePlay:async(id,s)=>{const p=db.plays.find(v=>v.id===id);if(p){p.score=s;save()}},
@@ -346,27 +348,30 @@ async function scrGroups(){loading('top');
  try{const[inv]=await Promise.all([api.myInvites(),loadGroups()]);HOME.invites=inv.length;
   open(`<div class="hd"><button class="back" data-a="menu">‹ Menu</button><h2>Groups</h2></div>
   ${inv.length?`<div class="sec">Invites</div><div class="list">${inv.map(i=>`<div class="item"><div><b>${esc(i.group_name)}</b><span>@${esc(i.inviter)} invited you</span></div><button class="go sm" data-a="accept" data-x="${esc(i.id)}">Join</button><button class="sm" data-a="decline" data-x="${esc(i.id)}">No</button></div>`).join('')}</div>`:''}
-  <div class="sec">Your groups</div>
-  ${GROUPS.length?`<div class="list">${GROUPS.map(g=>`<button class="item" data-a="group" data-x="${esc(g.id)}"><div><b>${esc(g.name)}</b><span>${g.members} player${g.members===1?'':'s'}${g.is_owner?' · you run it':''}</span></div><span>›</span></button>`).join('')}</div>`:'<p style="text-align:left">No groups yet. Start one and invite your friends.</p>'}
-  <div class="sec">Start a group</div>
+  <div class="sec">Public</div>
+  <div class="list"><button class="item" data-a="group" data-x="everyone"><div><b>Everyone</b><span>Every Plonkle player · top 50</span></div><span>›</span></button></div>
+  <div class="sec">Your private groups</div>
+  ${GROUPS.length?`<div class="list">${GROUPS.map(g=>`<button class="item" data-a="group" data-x="${esc(g.id)}"><div><b>${esc(g.name)}</b><span>${g.members} player${g.members===1?'':'s'}${g.is_owner?' · you run it':''}</span></div><span>›</span></button>`).join('')}</div>`:'<p style="text-align:left">No private groups yet. Start one and invite your friends. Only people you invite can join.</p>'}
+  <div class="sec">Start a private group</div>
   <form data-f="newgroup" class="inl"><input name="name" placeholder="Group name" maxlength="40" required aria-label="Group name"><button class="go">Create</button></form><div class="err" id="g-err"></div>`,'top')}
  catch(e){scrError(e,'menu')}}
 async function scrGroup(gid,tab='today'){CUR=gid;loading('top');
- try{if(!GROUPS.some(g=>g.id===gid))await loadGroups();const g=GROUPS.find(x=>x.id===gid);if(!g)return scrGroups();
-  const rows=await api.board(gid);const t=tab==='today';
-  rows.sort(t?(a,b)=>(b.today_best??-1)-(a.today_best??-1)||a.display_name.localeCompare(b.display_name):(a,b)=>b.all_time-a.all_time||a.display_name.localeCompare(b.display_name));
+ try{const pub=gid==='everyone';const t=tab==='today';let g,rows;
+  if(pub){g={name:'Everyone',is_owner:false};rows=await api.globalBoard(t?'today':'all')}
+  else{if(!GROUPS.some(g=>g.id===gid))await loadGroups();g=GROUPS.find(x=>x.id===gid);if(!g)return scrGroups();rows=await api.board(gid)}
+  if(!pub)rows.sort(t?(a,b)=>(b.today_best??-1)-(a.today_best??-1)||a.display_name.localeCompare(b.display_name):(a,b)=>b.all_time-a.all_time||a.display_name.localeCompare(b.display_name));
   let rank=0,prev=null;
-  const list=rows.map((r,i)=>{const v=t?r.today_best:r.all_time;if(v!==prev){rank=i+1;prev=v}const played=t?r.today_best!=null:r.all_time>0;
+  const list=rows.map((r,i)=>{const v=t?r.today_best:r.all_time;if(pub)rank=r.rank;else if(v!==prev){rank=i+1;prev=v}const played=t?r.today_best!=null:r.all_time>0;
    const dots=t?'●'.repeat(r.today_attempts)+'○'.repeat(Math.max(0,3-r.today_attempts)):'';
    return `<div class="item${r.is_me?' me':''}"><i class="rk${played&&rank<4?' r'+rank:''}">${played?rank:'-'}</i><div><b>${esc(r.display_name)}${r.is_owner?' <span>· owner</span>':''}</b><span>@${esc(r.username)}</span></div><div class="sc"><b>${played?v:'-'}</b><span>${t?dots:'best'}</span></div>${g.is_owner&&!r.is_me?`<button class="sm" data-a="remove" data-x="${esc(r.user_id)}" aria-label="Remove ${esc(r.display_name)}">✕</button>`:''}</div>`}).join('');
   open(`<div class="hd"><button class="back" data-a="groups">‹ Groups</button><h2>${esc(g.name)}</h2></div>
   <div class="tabs"><button data-a="tab" data-x="today" aria-pressed="${t}">Today</button><button data-a="tab" data-x="all" aria-pressed="${!t}">All time</button></div>
   <div class="list">${list}</div>
-  <p class="fine" style="text-align:left">${t?'Best of 3 daily tries. Dots show tries used. Resets at midnight UK time.':'Highest score in any game, daily or endless.'}</p>
-  <div class="sec">Invite friends</div>
+  <p class="fine" style="text-align:left">${pub?'Top 50 of all players. Your own spot always shows. ':''}${t?'Best of 3 daily tries. Dots show tries used. Resets at midnight UK time.':'Highest score in any game, daily or endless.'}</p>
+  ${pub?'':`<div class="sec">Invite friends</div>
   <form data-f="invite" class="inl"><input name="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@username" required aria-label="Friend's username"><button class="go">Invite</button></form><div class="err"></div>
   <button data-a="link" data-x="${esc(g.invite_code)}">Share invite link</button>
-  <div class="row2" style="margin-top:12px"><button data-a="leave" class="danger">Leave group</button>${g.is_owner?'<button data-a="delgroup" class="danger">Delete group</button>':''}</div>`,'top')}
+  <div class="row2" style="margin-top:12px"><button data-a="leave" class="danger">Leave group</button>${g.is_owner?'<button data-a="delgroup" class="danger">Delete group</button>':''}</div>`}`,'top')}
  catch(e){scrError(e,'groups')}}
 function scrError(e,back='menu'){open(`<h2>Hmm.</h2><p>${esc(e.message||e)}</p><button class="go" data-a="${back}">Back</button>`)}
 function pauseMenu(){if(D.over)return;D.paused=true;

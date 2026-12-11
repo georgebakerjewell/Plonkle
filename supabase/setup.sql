@@ -320,3 +320,28 @@ grant execute on function public.plonkle_today, public.is_member, public.require
 
 -- Internal helpers are only used inside the functions above.
 revoke execute on function public.is_member(uuid), public.require_profile(), public.plonkle_today() from authenticated, anon, public;
+
+-- Public leaderboard: every player, top 50 plus your own row.
+create or replace function public.global_board(p_tab text)
+returns table (user_id uuid, username text, display_name text, today_best int, today_attempts int, all_time int, is_me boolean, is_owner boolean, rank int)
+language plpgsql stable security definer set search_path = public, extensions as $$
+#variable_conflict use_column
+begin
+  perform require_profile();
+  return query
+  with s as (
+    select p.id as uid, p.username::text as uname, p.display_name as dname,
+      (select max(x.score) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int as tb,
+      (select count(*) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int as ta,
+      (select coalesce(max(x.score), 0) from plays x where x.user_id = p.id)::int as atb
+    from profiles p
+  ), r as (
+    select s.*, (rank() over (order by case when p_tab = 'all' then s.atb else coalesce(s.tb, -1) end desc))::int as rk from s
+  )
+  select r.uid, r.uname, r.dname, r.tb, r.ta, r.atb, r.uid = auth.uid(), false, r.rk
+  from r
+  where (r.rk <= 50 and ((p_tab = 'all' and r.atb > 0) or (p_tab <> 'all' and r.tb is not null))) or r.uid = auth.uid()
+  order by r.rk, r.dname;
+end $$;
+revoke execute on function public.global_board(text) from public, anon;
+grant execute on function public.global_board(text) to authenticated;

@@ -368,3 +368,26 @@ end $$;
 revoke execute on function public.global_board(text) from public, anon;
 grant execute on function public.global_board(text) to authenticated;
 
+
+-- Admin view: admins can list every group and open any group's leaderboard. Add admins with:
+--   insert into public.admins select id from public.profiles where username = 'gbj';
+create table if not exists public.admins (user_id uuid primary key references auth.users on delete cascade);
+alter table public.admins enable row level security;
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select exists (select 1 from admins where user_id = auth.uid())
+$$;
+revoke execute on function public.is_admin() from public, anon, authenticated;
+create or replace function public.admin_groups()
+returns table (id uuid, name text, owner text, members int, created_at timestamptz)
+language plpgsql stable security definer set search_path = public, extensions as $$
+#variable_conflict use_column
+begin
+  if not is_admin() then raise exception 'Not allowed'; end if;
+  return query
+  select g.id, g.name, p.username::text, (select count(*)::int from group_members m where m.group_id = g.id), g.created_at
+  from groups g join profiles p on p.id = g.owner_id order by g.created_at desc;
+end $$;
+revoke execute on function public.admin_groups() from public, anon;
+grant execute on function public.admin_groups() to authenticated;
+-- Note: group_board and home() in the live database also allow/report admin (migration admin_view).

@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-12.4">
+<meta name="plonkle-version" content="2026-12-12.5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -213,7 +213,7 @@ function supaApi(){
   board:g=>rpc('group_board',{p_group:g}),
   globalBoard:t=>rpc('global_board',{p_tab:t}),
   startPlay:m=>rpc('start_play',{p_mode:m}),
-  updatePlay:(id,s,w,l,lg,f)=>rpc('update_play',{p_id:id,p_score:s,p_words:w,p_level:l,p_longest:lg,p_final:f})
+  updatePlay:(id,s,w,l,lg,f,m)=>rpc('update_play',{p_id:id,p_score:s,p_words:w,p_level:l,p_longest:lg,p_final:f,p_meta:m||null})
  }}
 
 /* ===== backend: demo (no server, stored on this device, with sample friends) ===== */
@@ -274,12 +274,12 @@ const empty=()=>Array.from({length:R},()=>Array(C).fill(''));
 let D={g:empty(),q:['',''],cur:'',hold:'',score:0,shown:0,words:[],nw:0,level:1,tmax:T0,t:T0,hover:2,canHold:false,over:true,last:-1,anim:{}};
 let waitingLink=false,ME=null,HOME={daily_used:0,daily_best:0,best:0,played:0,invites:0},GROUPS=[],CUR=null,busy=false;
 function nextL(){const f=D.g.flat().filter(Boolean);const v=f.filter(x=>'aeiou'.includes(x)).length;let pv=.4;if(f.length>4){const fr=v/f.length;if(fr<.3)pv=.8;else if(fr>.55)pv=.15}return Math.random()<pv?pick(VW):pick(CW)}
-function newGame(mode,playId){D={mode,playId,g:empty(),score:0,shown:0,words:[],nw:0,level:1,tmax:T0,t:T0,tick:4,hover:2,hold:'',canHold:true,started:false,busy:false,over:false,paused:false,last:-1,flash:null,anim:{},bestCombo:0};
+function newGame(mode,playId){D={mode,playId,g:empty(),score:0,shown:0,words:[],nw:0,level:1,tmax:T0,t:T0,tick:4,hover:2,hold:'',canHold:true,started:false,busy:false,over:false,paused:false,last:-1,flash:null,anim:{},bestCombo:0,moves:[],lastDrop:performance.now()};pm=0;
  D.cur=nextL();D.q=[nextL(),nextL()];close();draw();
  $('#d-att').textContent=mode==='daily'?`Daily ${HOME.daily_used}/3`:'Endless';
  msg(mode==='daily'?`Attempt ${HOME.daily_used} of 3. Tap a column.`:'Endless. Tap a column.')}
 const longest=()=>D.words.reduce((a,w)=>w.length>a.length?w:a,'');
-function sync(final){if(!D.playId)return Promise.resolve();return api.updatePlay(D.playId,D.score,D.nw,D.level,longest(),!!final).catch(()=>{})}
+function sync(final){if(!D.playId)return Promise.resolve();return api.updatePlay(D.playId,D.score,D.nw,D.level,longest(),!!final,botMeta()).catch(()=>{})}
 function find(){const mark=new Set(),found=[],lines=[];
  for(let r=0;r<R;r++)lines.push([...Array(C)].map((_,c)=>[r,c]));for(let c=0;c<C;c++)lines.push([...Array(R)].map((_,r)=>[r,c]));
  for(const L of lines){let hit=null;
@@ -289,8 +289,13 @@ function find(){const mark=new Set(),found=[],lines=[];
 function grav(){const anim={};for(let c=0;c<C;c++){const col=[];for(let r=R-1;r>=0;r--)if(D.g[r][c])col.push([D.g[r][c],r]);
   for(let r=R-1,i=0;r>=0;r--,i++){const it=col[i];D.g[r][c]=it?it[0]:'';if(it&&r!==it[1])anim[r*C+c]=r-it[1]}}D.anim=anim}
 const full=c=>!!D.g[0][c];
-function drop(c){if(D.over||D.busy||D.paused)return;
+let pm=0;addEventListener('pointermove',e=>{if(e.pointerType==='mouse')pm++},{passive:true});
+const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)]};
+function botMeta(){const man=D.moves.filter(m=>!m.auto),mouse=man.filter(m=>m.pt==='mouse');return{v:1,wd:!!navigator.webdriver,drops:D.moves.length,manual:man.length,untrusted:man.filter(m=>!m.tr).length,mouse:mouse.length,teleport:mouse.filter(m=>m.pm<=1).length,touch:man.filter(m=>m.pt==='touch').length,keys:man.filter(m=>m.pt==='key').length,med:median(man.map(m=>m.dt))}}
+const looksBot=m=>m.wd||m.untrusted>0||(m.mouse>=10&&m.teleport>=.8*m.mouse);
+function drop(c,how={}){if(D.over||D.busy||D.paused)return;
  if(full(c)){const b=$('#d-board');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');tone(110,.12);buzz(40);return}
+ const now=performance.now();D.moves.push({dt:Math.round(now-D.lastDrop),pm,pt:how.pt||'',tr:how.tr!==false,auto:!!how.auto});pm=0;D.lastDrop=now;
  let r=R-1;while(D.g[r][c])r--;D.g[r][c]=D.cur;D.cur=D.q.shift();D.q.push(nextL());D.canHold=true;D.hover=c;D.last=r*C+c;D.anim={[r*C+c]:r+1};
  D.started=true;tone(330,.05);buzz(8);resolve()}
 async function multiKill(n){const w=$('#d-wrap'),big=n>=3,m=document.createElement('div');m.className='multi'+(big?' big':'');m.textContent=n===2?'Double kill!':n===3?'Triple kill!':'Mega kill!';w.appendChild(m);
@@ -397,7 +402,8 @@ async function end(){D.over=true;const long=longest();tone(196,.4,'sawtooth',.05
  const isBest=D.score>prevBest&&D.score>0,left=Math.max(0,3-HOME.daily_used),daily=D.mode==='daily';
  const share=`Plonkle ${daily?new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'endless'}: ${D.score} pts\n${D.nw} words · level ${D.level}${long?` · longest ${long.toUpperCase()}`:''}${D.bestCombo>1?` · combo x${D.bestCombo}`:''}${location.protocol==='https:'?'\n'+here():''}`;
  await wait(500);
- open(`<h2>${daily?`Try ${HOME.daily_used} of 3 done`:'Board full'}</h2>${isBest?'<div><span class="badge">New all-time best</span></div>':''}<div class="big">${D.score}</div>
+ const bot=looksBot(botMeta());
+ open(`<h2>${daily?`Try ${HOME.daily_used} of 3 done`:'Board full'}</h2>${bot?'<p style="color:var(--acc);font-weight:600">This game looked automated, so it won\'t count on the leaderboards.</p>':''}${isBest?'<div><span class="badge">New all-time best</span></div>':''}<div class="big">${D.score}</div>
  <p>${D.nw} word${D.nw===1?'':'s'} · level ${D.level}${D.bestCombo>1?` · best combo x${D.bestCombo}`:''}${daily?`<br>Today's best: <b>${HOME.daily_best}</b>`:''}</p>
  ${D.words.length?`<div class="chips">${D.words.map(w=>`<span class="${w===long?'top':''}">${esc(w)}</span>`).join('')}</div>`:''}
  ${daily?(left?`<button class="go" data-a="daily">Try again · ${left} left</button>`:`<button class="go" data-a="groups">See the leaderboards</button>`):`<button class="go" data-a="endless">Play again</button>`}
@@ -456,12 +462,12 @@ sheet.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if
  try{await fn(b.dataset.x,b)}catch(x){toast(x.message||'Something went wrong')}});
 
 /* ===== input ===== */
-const tap=e=>{const t=e.target.closest('[data-c]');if(!t)return;e.preventDefault();drop(+t.dataset.c)};
+const tap=e=>{const t=e.target.closest('[data-c]');if(!t)return;e.preventDefault();drop(+t.dataset.c,{pt:e.pointerType||'mouse',tr:e.isTrusted})};
 $('#d-board').addEventListener('pointerdown',tap);$('#d-ghost').addEventListener('pointerdown',tap);
 $('#d-hold').addEventListener('click',holdIt);$('#pause').addEventListener('click',pauseMenu);
 addEventListener('keydown',e=>{if(!sheet.hidden){if(e.key==='Escape'&&!D.over&&D.paused){D.paused=false;close()}return}
  if(e.key==='ArrowLeft'){D.hover=Math.max(0,D.hover-1);draw();e.preventDefault()}else if(e.key==='ArrowRight'){D.hover=Math.min(C-1,D.hover+1);draw();e.preventDefault()}
- else if(e.key===' '||e.key==='ArrowDown'){drop(D.hover);e.preventDefault()}else if(e.key==='h'||e.key==='H')holdIt();else if(e.key==='Escape'||e.key==='p')pauseMenu()});
+ else if(e.key===' '||e.key==='ArrowDown'){drop(D.hover,{pt:'key',tr:e.isTrusted});e.preventDefault()}else if(e.key==='h'||e.key==='H')holdIt();else if(e.key==='Escape'||e.key==='p')pauseMenu()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&D.started&&!D.over&&!D.paused){pauseMenu();sync(false)}});
 addEventListener('pagehide',()=>{if(D.started&&!D.over)sync(false)});
 
@@ -469,7 +475,7 @@ addEventListener('pagehide',()=>{if(D.started&&!D.over)sync(false)});
 let lastTs=0;
 function loop(ts){const dt=lastTs?Math.min(100,ts-lastTs):0;lastTs=ts;
  if(D.started&&!D.over&&!D.busy&&!D.paused){D.t-=dt;const s=Math.ceil(D.t/1000);if(s<D.tick&&s>0){D.tick=s;tone(1200,.03,'square',.03)}
-  if(D.t<=0){let c=D.hover;if(full(c)){const op=[...Array(C).keys()].filter(x=>!full(x)).sort((a,b)=>Math.abs(a-c)-Math.abs(b-c));c=op[0]}if(c!=null){msg('Too slow!','bad');drop(c)}}}
+  if(D.t<=0){let c=D.hover;if(full(c)){const op=[...Array(C).keys()].filter(x=>!full(x)).sort((a,b)=>Math.abs(a-c)-Math.abs(b-c));c=op[0]}if(c!=null){msg('Too slow!','bad');drop(c,{auto:true})}}}
  const f=D.started&&!D.over?Math.max(0,D.t/D.tmax):1;const bar=$('#d-timer');bar.style.width=f*100+'%';bar.style.background=f<.25?'var(--acc)':f<.55?'var(--gold)':'var(--ok)';$('#d-tbar').classList.toggle('warn',D.started&&!D.over&&!D.paused&&f<.25);
  requestAnimationFrame(loop)}
 requestAnimationFrame(loop);

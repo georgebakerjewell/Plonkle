@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-12.9">
+<meta name="plonkle-version" content="2026-12-12.10">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -128,7 +128,10 @@ canvas.gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .steps i{flex:none;width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;font-style:normal;font-weight:800;display:grid;place-items:center}
 .big{font-size:64px;font-weight:800;color:var(--acc);line-height:1;font-variant-numeric:tabular-nums}
 .badge{display:inline-block;background:var(--gold);color:#141414;font-weight:800;border-radius:8px;padding:2px 10px;font-size:14px}
-.chips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-height:84px;overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px;user-select:none}
+.chips span b{font-weight:600;opacity:.6;margin-left:5px}
+.chips span.top b{opacity:.8}
+.chhd{font-size:13px;color:var(--mute);margin:0}
 .chips span{background:var(--tile);border-radius:6px;padding:2px 7px;text-transform:uppercase;font-size:13px;font-weight:600}
 .chips span.top{background:var(--gold);color:#141414}
 .hd{display:flex;align-items:center;gap:10px;text-align:left}
@@ -319,7 +322,7 @@ async function multiKill(n){const w=$('#d-wrap'),big=n>=3,m=document.createEleme
 async function resolve(){D.busy=true;let combo=0;draw();
  for(;;){const{found,mark}=find();if(!found.length)break;if(!combo)await wait(140);combo++;D.flash=mark;D.anim={};draw();await wait(330);
   if(found.length>1)await multiKill(found.length);
-  let pts=0;found.forEach(w=>{pts+=[...w].reduce((s,ch)=>s+LV[ch],0)*w.length*combo;D.words.unshift(w);D.nw++});D.score+=pts;
+  let pts=0;found.forEach(w=>{const wp=[...w].reduce((s,ch)=>s+LV[ch],0)*w.length*combo;pts+=wp;D.words.unshift(w);(D.log=D.log||[]).push({w,p:wp,x:combo});D.nw++});D.score+=pts;
   const p=document.createElement('div');p.className='pop';p.innerHTML=`+${pts}${combo>1?`<small>combo x${combo}</small>`:''}`;$('#d-wrap').appendChild(p);setTimeout(()=>p.remove(),1000);
   chime(combo);buzz(combo>1?[20,40,20]:20);mark.forEach(k=>D.g[Math.floor(k/C)][k%C]='');D.q.unshift(D.cur);D.q.length=2;D.cur=found[found.length-1].slice(-1);
   D.flash=null;D.last=-1;grav();msg(found.join(' + ').toUpperCase(),'good');draw();await wait(220)}
@@ -426,7 +429,7 @@ async function end(){D.over=true;const long=longest();tone(196,.4,'sawtooth',.05
  const bot=looksBot(botMeta());
  open(`<h2>${daily?`Try ${HOME.daily_used} of 3 done`:'Board full'}</h2>${bot?'<p style="color:var(--acc);font-weight:600">This game looked automated, so it won\'t count on the leaderboards.</p>':''}${isBest?'<div><span class="badge">New all-time best</span></div>':''}<div class="big">${D.score}</div>
  <p>${D.nw} word${D.nw===1?'':'s'} · level ${D.level}${D.bestCombo>1?` · best combo x${D.bestCombo}`:''}${daily?`<br>Today's best: <b>${HOME.daily_best}</b>`:''}</p>
- ${D.words.length?`<div class="chips">${D.words.map(w=>`<span class="${w===long?'top':''}">${esc(w)}</span>`).join('')}</div>`:''}
+ ${(D.log||[]).length?`<p class="chhd">Your words, best first${(D.log||[]).length>18?' · scroll for more':''}</p><div class="chips">${[...D.log].sort((a,b)=>b.p-a.p).map((e,i)=>`<span class="${i===0?'top':''}">${esc(e.w)}<b>${e.p}</b></span>`).join('')}</div>`:''}
  ${daily?(left?`<button class="go" data-a="daily">Try again · ${left} left</button>`:`<button class="go" data-a="groups">See the leaderboards</button>`):`<button class="go" data-a="endless">Play again</button>`}
  <div class="row2"><button data-a="share">Share score</button><button data-a="${daily&&left?'groups':'menu'}">${daily&&left?'Leaderboards':'Menu'}</button></div>${daily&&left?'<button data-a="menu">Menu</button>':''}`);sheet._share=share}
 async function doShare(btn,text){try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}

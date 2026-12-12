@@ -54,6 +54,8 @@ create table if not exists public.plays (
   flagged boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table public.plays add column if not exists meta jsonb;
+alter table public.plays add column if not exists flagged boolean not null default false;
 create index if not exists plays_user_date on public.plays (user_id, play_date);
 
 alter table public.profiles enable row level security;
@@ -294,18 +296,20 @@ begin
 end $$;
 
 -- Called as the score grows and once at the end (p_final = true).
-create or replace function public.update_play(p_id uuid, p_score int, p_words int, p_level int, p_longest text, p_final boolean)
+drop function if exists public.update_play(uuid, int, int, int, text, boolean);
+create or replace function public.update_play(p_id uuid, p_score int, p_words int, p_level int, p_longest text, p_final boolean, p_meta jsonb default null)
 returns void
 language plpgsql security definer set search_path = public, extensions as $$
+declare m int; t int;
 begin
+  m := coalesce((p_meta->>'mouse')::int, 0);
+  t := coalesce((p_meta->>'teleport')::int, 0);
   update plays set
-    score = least(greatest(p_score, 0), 1000000),
-    words = greatest(p_words, 0),
-    level = greatest(p_level, 1),
-    longest = left(p_longest, 12),
-    finished = p_final
-  where id = p_id and user_id = auth.uid() and not finished
-    and created_at > now() - interval '6 hours';
+    score = least(greatest(p_score, 0), 1000000), words = greatest(p_words, 0), level = greatest(p_level, 1),
+    longest = left(p_longest, 12), finished = p_final, meta = coalesce(p_meta, meta),
+    -- Flag automated play: automation browser, synthetic clicks, or a mouse that jumps straight onto targets.
+    flagged = flagged or coalesce((p_meta->>'wd')::boolean, false) or coalesce((p_meta->>'untrusted')::int, 0) > 0 or (m >= 10 and t >= 0.8 * m)
+  where id = p_id and user_id = auth.uid() and not finished and created_at > now() - interval '6 hours';
 end $$;
 
 -- ---------- Permissions ----------
@@ -313,13 +317,13 @@ revoke execute on function public.plonkle_today, public.is_member, public.requir
   public.username_available, public.save_profile, public.home, public.create_group, public.my_groups,
   public.rename_group, public.invite_user, public.my_invites, public.respond_invite, public.join_by_code,
   public.leave_group, public.remove_member, public.delete_group, public.group_board,
-  public.start_play, public.update_play
+  public.start_play, public.update_play(uuid, int, int, int, text, boolean, jsonb)
   from public, anon;
 grant execute on function public.plonkle_today, public.is_member, public.require_profile,
   public.username_available, public.save_profile, public.home, public.create_group, public.my_groups,
   public.rename_group, public.invite_user, public.my_invites, public.respond_invite, public.join_by_code,
   public.leave_group, public.remove_member, public.delete_group, public.group_board,
-  public.start_play, public.update_play
+  public.start_play, public.update_play(uuid, int, int, int, text, boolean, jsonb)
   to authenticated;
 
 -- Internal helpers are only used inside the functions above.
@@ -352,22 +356,3 @@ end $$;
 revoke execute on function public.global_board(text) from public, anon;
 grant execute on function public.global_board(text) to authenticated;
 
--- Bot detection: games report automation signals; flagged games don't count on leaderboards.
-alter table public.plays add column if not exists meta jsonb;
-alter table public.plays add column if not exists flagged boolean not null default false;
-drop function if exists public.update_play(uuid, int, int, int, text, boolean);
-create or replace function public.update_play(p_id uuid, p_score int, p_words int, p_level int, p_longest text, p_final boolean, p_meta jsonb default null)
-returns void
-language plpgsql security definer set search_path = public, extensions as $$
-declare m int; t int;
-begin
-  m := coalesce((p_meta->>'mouse')::int, 0);
-  t := coalesce((p_meta->>'teleport')::int, 0);
-  update plays set
-    score = least(greatest(p_score, 0), 1000000), words = greatest(p_words, 0), level = greatest(p_level, 1),
-    longest = left(p_longest, 12), finished = p_final, meta = coalesce(p_meta, meta),
-    flagged = flagged or coalesce((p_meta->>'wd')::boolean, false) or coalesce((p_meta->>'untrusted')::int, 0) > 0 or (m >= 10 and t >= 0.8 * m)
-  where id = p_id and user_id = auth.uid() and not finished and created_at > now() - interval '6 hours';
-end $$;
-revoke execute on function public.update_play(uuid, int, int, int, text, boolean, jsonb) from public, anon;
-grant execute on function public.update_play(uuid, int, int, int, text, boolean, jsonb) to authenticated;

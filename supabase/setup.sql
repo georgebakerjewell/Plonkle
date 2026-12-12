@@ -50,6 +50,8 @@ create table if not exists public.plays (
   level int not null default 1,
   longest text,
   finished boolean not null default false,
+  meta jsonb,
+  flagged boolean not null default false,
   created_at timestamptz not null default now()
 );
 create index if not exists plays_user_date on public.plays (user_id, play_date);
@@ -260,9 +262,9 @@ begin
   if not is_member(p_group) then raise exception 'You are not in this group'; end if;
   return query
   select p.id, p.username::text, p.display_name,
-    (select max(x.score) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int,
+    (select max(x.score) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today() and not x.flagged)::int,
     (select count(*) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int,
-    (select coalesce(max(x.score), 0) from plays x where x.user_id = p.id)::int,
+    (select coalesce(max(x.score), 0) from plays x where x.user_id = p.id and not x.flagged)::int,
     p.id = auth.uid(),
     p.id = (select g.owner_id from groups g where g.id = p_group),
     (select count(*) from plays x where x.user_id = p.id)::int
@@ -334,9 +336,9 @@ begin
   return query
   with s as (
     select p.id as uid, p.username::text as uname, p.display_name as dname,
-      (select max(x.score) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int as tb,
+      (select max(x.score) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today() and not x.flagged)::int as tb,
       (select count(*) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int as ta,
-      (select coalesce(max(x.score), 0) from plays x where x.user_id = p.id)::int as atb,
+      (select coalesce(max(x.score), 0) from plays x where x.user_id = p.id and not x.flagged)::int as atb,
       (select count(*) from plays x where x.user_id = p.id)::int as gm
     from profiles p
   ), r as (
@@ -369,4 +371,3 @@ begin
 end $$;
 revoke execute on function public.update_play(uuid, int, int, int, text, boolean, jsonb) from public, anon;
 grant execute on function public.update_play(uuid, int, int, int, text, boolean, jsonb) to authenticated;
--- group_board and global_board above should also add "and not x.flagged" to their score subqueries (applied live in migration bot_detection).

@@ -300,15 +300,23 @@ drop function if exists public.update_play(uuid, int, int, int, text, boolean);
 create or replace function public.update_play(p_id uuid, p_score int, p_words int, p_level int, p_longest text, p_final boolean, p_meta jsonb default null)
 returns void
 language plpgsql security definer set search_path = public, extensions as $$
-declare m int; t int;
+declare m int; t int; d int; lim numeric; pz numeric; slow boolean := false;
 begin
   m := coalesce((p_meta->>'mouse')::int, 0);
   t := coalesce((p_meta->>'teleport')::int, 0);
+  d := coalesce((p_meta->>'drops')::int, 0);
+  lim := coalesce((p_meta->>'limit')::numeric, d * 9000) / 1000.0;
+  pz := least(coalesce((p_meta->>'paused')::numeric, 0), 1800000) / 1000.0;
+  -- Real time taken (server clock) can't be longer than the game's timers allow, unless the timer was tampered with.
+  if p_final and d >= 10 then
+    select extract(epoch from now() - created_at) > lim + d * 1.5 + pz + 30 into slow from plays where id = p_id;
+  end if;
   update plays set
     score = least(greatest(p_score, 0), 1000000), words = greatest(p_words, 0), level = greatest(p_level, 1),
     longest = left(p_longest, 12), finished = p_final, meta = coalesce(p_meta, meta),
-    -- Flag automated play: automation browser, synthetic clicks, or a mouse that jumps straight onto targets.
-    flagged = flagged or coalesce((p_meta->>'wd')::boolean, false) or coalesce((p_meta->>'untrusted')::int, 0) > 0 or (m >= 10 and t >= 0.8 * m)
+    -- Flag automated play: frozen timer, automation browser, synthetic clicks, or a mouse that jumps straight onto targets.
+    flagged = flagged or coalesce(slow, false) or coalesce((p_meta->>'wd')::boolean, false)
+      or coalesce((p_meta->>'untrusted')::int, 0) > 0 or (m >= 10 and t >= 0.8 * m)
   where id = p_id and user_id = auth.uid() and not finished and created_at > now() - interval '6 hours';
 end $$;
 

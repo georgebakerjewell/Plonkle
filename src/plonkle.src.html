@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-12.6">
+<meta name="plonkle-version" content="2026-12-12.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -89,6 +89,9 @@ input{font:inherit;font-size:17px;width:100%;min-height:50px;border:2px solid va
 .naughty{font-size:clamp(44px,13vw,64px);font-weight:800;color:var(--acc);line-height:1;animation:nb .9s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes nb{0%{transform:scale(.2) rotate(-12deg);opacity:0}30%{transform:scale(1.2) rotate(6deg);opacity:1}45%{transform:rotate(-5deg)}60%{transform:rotate(4deg)}75%{transform:rotate(-2deg)}100%{transform:scale(1) rotate(0)}}
 .bot{font-size:64px;line-height:1;animation:nb .9s .1s cubic-bezier(.2,1.5,.4,1) both}
+canvas.gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.c,.mini,.ghost div,#d-held{position:relative}
+#d-held{display:block;width:34px;height:26px;margin:0 auto}
 @keyframes multi{0%{transform:translate(-50%,-50%) scale(.5);opacity:0}25%{transform:translate(-50%,-50%) scale(1.12);opacity:1}70%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-62%) scale(1);opacity:0}}
 .go{background:var(--ink);color:var(--bg)}
 /* sheets */
@@ -295,13 +298,13 @@ function grav(){const anim={};for(let c=0;c<C;c++){const col=[];for(let r=R-1;r>
 const full=c=>!!D.g[0][c];
 let pm=0;addEventListener('pointermove',e=>{if(e.pointerType==='mouse')pm++},{passive:true});
 const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)]};
-function botMeta(){const man=D.moves.filter(m=>!m.auto),mouse=man.filter(m=>m.pt==='mouse');return{v:1,wd:!!navigator.webdriver,drops:D.moves.length,manual:man.length,untrusted:man.filter(m=>!m.tr).length,mouse:mouse.length,teleport:mouse.filter(m=>m.pm<=1).length,touch:man.filter(m=>m.pt==='touch').length,keys:man.filter(m=>m.pt==='key').length,med:median(man.map(m=>m.dt))}}
+function botMeta(){const man=D.moves.filter(m=>!m.auto),mouse=man.filter(m=>m.pt==='mouse');return{v:2,paused:Math.round(D.pausedMs||0),limit:Math.round(D.limit||0),wd:!!navigator.webdriver,drops:D.moves.length,manual:man.length,untrusted:man.filter(m=>!m.tr).length,mouse:mouse.length,teleport:mouse.filter(m=>m.pm<=1).length,touch:man.filter(m=>m.pt==='touch').length,keys:man.filter(m=>m.pt==='key').length,med:median(man.map(m=>m.dt))}}
 const looksBot=m=>m.wd||m.untrusted>0||(m.mouse>=10&&m.teleport>=.8*m.mouse);
 async function naughty(){D.over=true;D.botted=true;draw();tone(220,.25,'sawtooth',.06);setTimeout(()=>tone(165,.35,'sawtooth',.06),180);buzz([80,60,80]);await sync(true);try{HOME=await api.home();ME=HOME.profile}catch(e){}
  open(`<div class="bot" aria-hidden="true">🤖</div><div class="naughty">Naughty bot!</div><p>This game looked like it was being played by a bot or AI, so it doesn't count.</p><button class="go" data-a="botrestart">Restart</button>`)}
 function drop(c,how={}){if(D.over||D.busy||D.paused)return;
  if(full(c)){const b=$('#d-board');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');tone(110,.12);buzz(40);return}
- const now=performance.now();D.moves.push({dt:Math.round(now-D.lastDrop),pm,pt:how.pt||'',tr:how.tr!==false,auto:!!how.auto});pm=0;D.lastDrop=now;
+ const now=performance.now();D.moves.push({dt:Math.round(now-D.lastDrop),pm,pt:how.pt||'',tr:how.tr!==false,auto:!!how.auto});pm=0;D.lastDrop=now;D.limit=(D.limit||0)+D.tmax;
  if(!how.auto&&looksBot(botMeta()))return naughty();
  let r=R-1;while(D.g[r][c])r--;D.g[r][c]=D.cur;D.cur=D.q.shift();D.q.push(nextL());D.canHold=true;D.hover=c;D.last=r*C+c;D.anim={[r*C+c]:r+1};
  D.started=true;tone(330,.05);buzz(8);resolve()}
@@ -324,15 +327,23 @@ async function resolve(){D.busy=true;let combo=0;draw();
  D.tmax=Math.max(TMIN,T0-(D.level-1)*TSTEP);D.t=D.tmax;D.tick=4;D.busy=false;
  if(D.g.every(row=>row.every(Boolean)))end();draw()}
 function holdIt(){if(D.over||D.busy||D.paused||!D.canHold)return;if(D.hold){[D.hold,D.cur]=[D.cur,D.hold]}else{D.hold=D.cur;D.cur=D.q.shift();D.q.push(nextL())}D.canHold=false;tone(440,.05);buzz(8);draw()}
-function draw(){const on=c=>c===D.hover&&!D.over;
- $('#d-ghost').innerHTML=[...Array(C)].map((_,c)=>`<div data-c="${c}" class="${on(c)?'on':''}">${on(c)?esc(D.cur):''}</div>`).join('');
+const GL=new Map();
+function paint(cv,ch,val){const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;if(!r.width)return;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
+ const x=cv.getContext('2d'),w=cv.width,h=cv.height,col=getComputedStyle(cv.parentElement).color;x.clearRect(0,0,w,h);if(!ch)return;x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';
+ const fs=Math.min(w,h)*.6;x.font=`800 ${fs}px Rubik, system-ui, sans-serif`;x.fillText(ch.toUpperCase(),w/2,h/2+fs*.04);
+ if(val){x.globalAlpha=.55;const vs=Math.max(9*dpr,Math.min(w,h)*.2);x.font=`600 ${vs}px Rubik, system-ui, sans-serif`;x.textAlign='right';x.textBaseline='bottom';x.fillText(String(val),w-4*dpr,h-1*dpr);x.globalAlpha=1}}
+function glyphs(){document.querySelectorAll('canvas.gl').forEach(cv=>{const g=GL.get(cv.dataset.g);if(g)paint(cv,g[0],g[1])})}
+const gl=(id,ch,val)=>{GL.set(id,[ch,val]);return `<canvas class="gl" data-g="${id}" aria-hidden="true"></canvas>`};
+function draw(){const on=c=>c===D.hover&&!D.over;GL.clear();
+ $('#d-ghost').innerHTML=[...Array(C)].map((_,c)=>`<div data-c="${c}" class="${on(c)?'on':''}">${on(c)?gl('h'+c,D.cur,0):''}</div>`).join('');
  $('#d-board').innerHTML=D.g.flatMap((row,r)=>row.map((x,c)=>{const k=r*C+c;let cls;
   if(!x)cls='e'+(r===0&&D.g[1][c]&&!D.over?' risk':on(c)?' on':'');else cls='f'+(D.flash&&D.flash.has(k)?' hit':k===D.last?' new':'')+(D.anim[k]?' fall':'');
-  return `<div class="c ${cls}" data-c="${c}"${D.anim[k]?` style="--n:${D.anim[k]}"`:''}>${x?esc(x)+`<small>${LV[x]}</small>`:''}</div>`})).join('');
+  return `<div class="c ${cls}" data-c="${c}"${D.anim[k]?` style="--n:${D.anim[k]}"`:''}>${x?gl('b'+k,x,LV[x]):''}</div>`})).join('');
  D.anim={};
- $('#d-q').innerHTML=D.q.map(x=>`<div class="mini">${esc(x)}${x?`<small>${LV[x]}</small>`:''}</div>`).join('');
- $('#d-held').textContent=D.hold||' ';$('#d-hold').disabled=!D.canHold||D.over;
- $('#d-best').textContent=Math.max(HOME.best||0,D.score);$('#d-lvl').textContent='Lv '+D.level}
+ $('#d-q').innerHTML=D.q.map((x,i)=>`<div class="mini">${x?gl('q'+i,x,LV[x]):''}</div>`).join('');
+ $('#d-held').innerHTML=D.hold?gl('hold',D.hold,0):'';$('#d-hold').disabled=!D.canHold||D.over;
+ $('#d-best').textContent=Math.max(HOME.best||0,D.score);$('#d-lvl').textContent='Lv '+D.level;glyphs()}
+addEventListener('resize',()=>glyphs());if(document.fonts)document.fonts.ready.then(()=>glyphs());
 setInterval(()=>{if(D.shown!==D.score){D.shown+=Math.max(1,Math.ceil((D.score-D.shown)/5));if(D.shown>D.score)D.shown=D.score;$('#d-score').textContent=D.shown}},30);
 
 /* ===== screens ===== */
@@ -402,7 +413,7 @@ async function scrGroup(gid,tab='today'){CUR=gid;loading('top');
   <div class="row2" style="margin-top:12px"><button data-a="leave" class="danger">Leave group</button>${g.is_owner?'<button data-a="delgroup" class="danger">Delete group</button>':''}</div>`}`,'top')}
  catch(e){scrError(e,'groups')}}
 function scrError(e,back='menu'){open(`<h2>Hmm.</h2><p>${esc(e.message||e)}</p><button class="go" data-a="${back}">Back</button>`)}
-function pauseMenu(){if(D.over)return;D.paused=true;
+function pauseMenu(){if(D.over)return;if(!D.paused)D.pauseAt=Date.now();D.paused=true;
  open(`<h2>Paused</h2><p>${D.score} points · level ${D.level}</p><button class="go" data-a="resume">Resume</button><div class="row2"><button data-a="howto-r">How to play</button><button data-a="sound">${muted()?'Sound off':'Sound on'}</button></div><button data-a="quit">End game</button>`)}
 async function end(){D.over=true;const long=longest();tone(196,.4,'sawtooth',.05);buzz([60,60,120]);draw();
  const prevBest=HOME.best||0;await sync(true);try{HOME=await api.home();ME=HOME.profile}catch(e){}
@@ -457,7 +468,7 @@ const ACT={
  leave:async(x,b)=>{if(!confirmTap(b))return;await api.leave(CUR);toast('You left the group');scrGroups()},
  delgroup:async(x,b)=>{if(!confirmTap(b))return;await api.deleteGroup(CUR);toast('Group deleted');scrGroups()},
  remove:async(x,b)=>{if(!confirmTap(b)){b.textContent='Remove?';return}await api.removeMember(CUR,x);scrGroup(CUR,'all')},
- resume:()=>{D.paused=false;close()},
+ resume:()=>{if(D.pauseAt){D.pausedMs=(D.pausedMs||0)+(Date.now()-D.pauseAt);D.pauseAt=0}D.paused=false;close()},
  botrestart:()=>{const left=3-HOME.daily_used;if(D.mode==='daily'){left>0?startGame('daily'):scrMenu()}else startGame('endless')},
  quit:async()=>{if(D.started){D.paused=false;await end()}else{D.over=true;scrMenu()}},
  share:(x,b)=>doShare(b,sheet._share||''),
@@ -473,9 +484,8 @@ sheet.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if
 const tap=e=>{const t=e.target.closest('[data-c]');if(!t)return;e.preventDefault();drop(+t.dataset.c,{pt:e.pointerType||'mouse',tr:e.isTrusted})};
 $('#d-board').addEventListener('pointerdown',tap);$('#d-ghost').addEventListener('pointerdown',tap);
 $('#d-hold').addEventListener('click',holdIt);$('#pause').addEventListener('click',pauseMenu);
-addEventListener('keydown',e=>{if(!sheet.hidden){if(e.key==='Escape'&&!D.over&&D.paused){D.paused=false;close()}return}
- if(e.key==='ArrowLeft'){D.hover=Math.max(0,D.hover-1);draw();e.preventDefault()}else if(e.key==='ArrowRight'){D.hover=Math.min(C-1,D.hover+1);draw();e.preventDefault()}
- else if(e.key===' '||e.key==='ArrowDown'){drop(D.hover,{pt:'key',tr:e.isTrusted});e.preventDefault()}else if(e.key==='h'||e.key==='H')holdIt();else if(e.key==='Escape'||e.key==='p')pauseMenu()});
+addEventListener('keydown',e=>{if(!sheet.hidden){if(e.key==='Escape'&&!D.over&&D.paused)ACT.resume();return}
+ if(e.key==='Escape'||e.key==='p')pauseMenu()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&D.started&&!D.over&&!D.paused){pauseMenu();sync(false)}});
 addEventListener('pagehide',()=>{if(D.started&&!D.over)sync(false)});
 

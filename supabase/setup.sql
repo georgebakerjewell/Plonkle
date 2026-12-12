@@ -126,7 +126,8 @@ begin
     'daily_best', (select coalesce(max(score), 0) from plays where user_id = auth.uid() and mode = 'daily' and play_date = plonkle_today()),
     'best', (select coalesce(max(score), 0) from plays where user_id = auth.uid()),
     'played', (select count(*) from plays where user_id = auth.uid()),
-    'invites', (select count(*) from group_invites where invitee_id = auth.uid())
+    'invites', (select count(*) from group_invites where invitee_id = auth.uid()),
+    'is_admin', is_admin()
   ) into r;
   return r;
 end $$;
@@ -261,7 +262,7 @@ returns table (user_id uuid, username text, display_name text, today_best int, t
 language plpgsql stable security definer set search_path = public, extensions as $$
 #variable_conflict use_column
 begin
-  if not is_member(p_group) then raise exception 'You are not in this group'; end if;
+  if not (is_member(p_group) or is_admin()) then raise exception 'You are not in this group'; end if;
   return query
   select p.id, p.username::text, p.display_name,
     (select max(x.score) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today() and not x.flagged)::int,
@@ -390,4 +391,3 @@ begin
 end $$;
 revoke execute on function public.admin_groups() from public, anon;
 grant execute on function public.admin_groups() to authenticated;
--- Note: group_board and home() in the live database also allow/report admin (migration admin_view).

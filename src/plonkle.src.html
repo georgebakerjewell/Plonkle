@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-12.2">
+<meta name="plonkle-version" content="2026-12-12.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -77,6 +77,8 @@ input{font:inherit;font-size:17px;width:100%;min-height:50px;border:2px solid va
 .pop{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-weight:800;font-size:36px;color:var(--gold);text-shadow:0 2px 0 #000;pointer-events:none;animation:up 1s forwards;z-index:4;white-space:nowrap;text-align:center;line-height:1}
 .pop small{display:block;font-size:16px;color:#fff}
 @keyframes up{to{transform:translate(-50%,-80px);opacity:0}}
+.multi{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-weight:800;font-size:clamp(30px,8vw,44px);color:#fff;background:var(--acc);padding:4px 18px;border-radius:14px;box-shadow:0 6px 0 #c23218;pointer-events:none;z-index:6;white-space:nowrap;animation:multi .6s ease-out forwards}
+@keyframes multi{0%{transform:translate(-50%,-50%) scale(.5);opacity:0}25%{transform:translate(-50%,-50%) scale(1.12);opacity:1}70%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-62%) scale(1);opacity:0}}
 .go{background:var(--ink);color:var(--bg)}
 /* sheets */
 .sheet{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 20px);background:var(--bg);overflow:auto;animation:fade .2s;user-select:none}
@@ -286,6 +288,7 @@ function drop(c){if(D.over||D.busy||D.paused)return;
  D.started=true;tone(330,.05);buzz(8);resolve()}
 async function resolve(){D.busy=true;let combo=0;draw();
  for(;;){const{found,mark}=find();if(!found.length)break;if(!combo)await wait(140);combo++;D.flash=mark;D.anim={};draw();await wait(330);
+  if(found.length>1){const m=document.createElement('div');m.className='multi';m.textContent=found.length===2?'Double kill!':found.length===3?'Triple kill!':'Mega kill!';$('#d-wrap').appendChild(m);setTimeout(()=>m.remove(),650);[784,988,1175].forEach((f,i)=>setTimeout(()=>tone(f,.12,'triangle',.07),i*60));buzz([15,30,15,30,15]);await wait(550)}
   let pts=0;found.forEach(w=>{pts+=[...w].reduce((s,ch)=>s+LV[ch],0)*w.length*combo;D.words.unshift(w);D.nw++});D.score+=pts;
   const p=document.createElement('div');p.className='pop';p.innerHTML=`+${pts}${combo>1?`<small>combo x${combo}</small>`:''}`;$('#d-wrap').appendChild(p);setTimeout(()=>p.remove(),1000);
   chime(combo);buzz(combo>1?[20,40,20]:20);mark.forEach(k=>D.g[Math.floor(k/C)][k%C]='');D.q.unshift(D.cur);D.q.length=2;D.cur=found[found.length-1].slice(-1);

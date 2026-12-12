@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-12.5">
+<meta name="plonkle-version" content="2026-12-12.6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -85,6 +85,10 @@ input{font:inherit;font-size:17px;width:100%;min-height:50px;border:2px solid va
 @keyframes cf{0%{transform:translate(-50%,-50%) rotate(0);opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--r));opacity:0}}
 .board.boom{animation:boom .35s}
 @keyframes boom{20%{transform:scale(1.03)}40%{transform:scale(.99)}60%{transform:scale(1.01)}}
+
+.naughty{font-size:clamp(44px,13vw,64px);font-weight:800;color:var(--acc);line-height:1;animation:nb .9s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes nb{0%{transform:scale(.2) rotate(-12deg);opacity:0}30%{transform:scale(1.2) rotate(6deg);opacity:1}45%{transform:rotate(-5deg)}60%{transform:rotate(4deg)}75%{transform:rotate(-2deg)}100%{transform:scale(1) rotate(0)}}
+.bot{font-size:64px;line-height:1;animation:nb .9s .1s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes multi{0%{transform:translate(-50%,-50%) scale(.5);opacity:0}25%{transform:translate(-50%,-50%) scale(1.12);opacity:1}70%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-62%) scale(1);opacity:0}}
 .go{background:var(--ink);color:var(--bg)}
 /* sheets */
@@ -293,9 +297,12 @@ let pm=0;addEventListener('pointermove',e=>{if(e.pointerType==='mouse')pm++},{pa
 const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)]};
 function botMeta(){const man=D.moves.filter(m=>!m.auto),mouse=man.filter(m=>m.pt==='mouse');return{v:1,wd:!!navigator.webdriver,drops:D.moves.length,manual:man.length,untrusted:man.filter(m=>!m.tr).length,mouse:mouse.length,teleport:mouse.filter(m=>m.pm<=1).length,touch:man.filter(m=>m.pt==='touch').length,keys:man.filter(m=>m.pt==='key').length,med:median(man.map(m=>m.dt))}}
 const looksBot=m=>m.wd||m.untrusted>0||(m.mouse>=10&&m.teleport>=.8*m.mouse);
+async function naughty(){D.over=true;D.botted=true;draw();tone(220,.25,'sawtooth',.06);setTimeout(()=>tone(165,.35,'sawtooth',.06),180);buzz([80,60,80]);await sync(true);try{HOME=await api.home();ME=HOME.profile}catch(e){}
+ open(`<div class="bot" aria-hidden="true">🤖</div><div class="naughty">Naughty bot!</div><p>This game looked like it was being played by a bot or AI, so it doesn't count.</p><button class="go" data-a="botrestart">Restart</button>`)}
 function drop(c,how={}){if(D.over||D.busy||D.paused)return;
  if(full(c)){const b=$('#d-board');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');tone(110,.12);buzz(40);return}
  const now=performance.now();D.moves.push({dt:Math.round(now-D.lastDrop),pm,pt:how.pt||'',tr:how.tr!==false,auto:!!how.auto});pm=0;D.lastDrop=now;
+ if(!how.auto&&looksBot(botMeta()))return naughty();
  let r=R-1;while(D.g[r][c])r--;D.g[r][c]=D.cur;D.cur=D.q.shift();D.q.push(nextL());D.canHold=true;D.hover=c;D.last=r*C+c;D.anim={[r*C+c]:r+1};
  D.started=true;tone(330,.05);buzz(8);resolve()}
 async function multiKill(n){const w=$('#d-wrap'),big=n>=3,m=document.createElement('div');m.className='multi'+(big?' big':'');m.textContent=n===2?'Double kill!':n===3?'Triple kill!':'Mega kill!';w.appendChild(m);
@@ -451,6 +458,7 @@ const ACT={
  delgroup:async(x,b)=>{if(!confirmTap(b))return;await api.deleteGroup(CUR);toast('Group deleted');scrGroups()},
  remove:async(x,b)=>{if(!confirmTap(b)){b.textContent='Remove?';return}await api.removeMember(CUR,x);scrGroup(CUR,'all')},
  resume:()=>{D.paused=false;close()},
+ botrestart:()=>{const left=3-HOME.daily_used;if(D.mode==='daily'){left>0?startGame('daily'):scrMenu()}else startGame('endless')},
  quit:async()=>{if(D.started){D.paused=false;await end()}else{D.over=true;scrMenu()}},
  share:(x,b)=>doShare(b,sheet._share||''),
  sound:(x,b)=>{st.set('mute',!muted());b.textContent=muted()?'Sound off':'Sound on';tone(600,.05)},

@@ -251,8 +251,9 @@ begin
 end $$;
 
 -- Leaderboard: everyone in the group with today's best, attempts used, and all-time best.
-create or replace function public.group_board(p_group uuid)
-returns table (user_id uuid, username text, display_name text, today_best int, today_attempts int, all_time int, is_me boolean, is_owner boolean)
+drop function if exists public.group_board(uuid);
+create function public.group_board(p_group uuid)
+returns table (user_id uuid, username text, display_name text, today_best int, today_attempts int, all_time int, is_me boolean, is_owner boolean, games int)
 language plpgsql stable security definer set search_path = public, extensions as $$
 #variable_conflict use_column
 begin
@@ -263,7 +264,8 @@ begin
     (select count(*) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int,
     (select coalesce(max(x.score), 0) from plays x where x.user_id = p.id)::int,
     p.id = auth.uid(),
-    p.id = (select g.owner_id from groups g where g.id = p_group)
+    p.id = (select g.owner_id from groups g where g.id = p_group),
+    (select count(*) from plays x where x.user_id = p.id)::int
   from group_members m
   join profiles p on p.id = m.user_id
   where m.group_id = p_group;
@@ -322,8 +324,9 @@ grant execute on function public.plonkle_today, public.is_member, public.require
 revoke execute on function public.is_member(uuid), public.require_profile(), public.plonkle_today() from authenticated, anon, public;
 
 -- Public leaderboard: every player, top 50 plus your own row.
-create or replace function public.global_board(p_tab text)
-returns table (user_id uuid, username text, display_name text, today_best int, today_attempts int, all_time int, is_me boolean, is_owner boolean, rank int)
+drop function if exists public.global_board(text);
+create function public.global_board(p_tab text)
+returns table (user_id uuid, username text, display_name text, today_best int, today_attempts int, all_time int, is_me boolean, is_owner boolean, rank int, games int)
 language plpgsql stable security definer set search_path = public, extensions as $$
 #variable_conflict use_column
 begin
@@ -333,12 +336,13 @@ begin
     select p.id as uid, p.username::text as uname, p.display_name as dname,
       (select max(x.score) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int as tb,
       (select count(*) from plays x where x.user_id = p.id and x.mode = 'daily' and x.play_date = plonkle_today())::int as ta,
-      (select coalesce(max(x.score), 0) from plays x where x.user_id = p.id)::int as atb
+      (select coalesce(max(x.score), 0) from plays x where x.user_id = p.id)::int as atb,
+      (select count(*) from plays x where x.user_id = p.id)::int as gm
     from profiles p
   ), r as (
     select s.*, (rank() over (order by case when p_tab = 'all' then s.atb else coalesce(s.tb, -1) end desc))::int as rk from s
   )
-  select r.uid, r.uname, r.dname, r.tb, r.ta, r.atb, r.uid = auth.uid(), false, r.rk
+  select r.uid, r.uname, r.dname, r.tb, r.ta, r.atb, r.uid = auth.uid(), false, r.rk, r.gm
   from r
   where (r.rk <= 50 and ((p_tab = 'all' and r.atb > 0) or (p_tab <> 'all' and r.tb is not null))) or r.uid = auth.uid()
   order by r.rk, r.dname;

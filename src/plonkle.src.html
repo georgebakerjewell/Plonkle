@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Plonkle is a falling-letter word puzzle built for phones. Players sign in, drop letters into a 5 by 7 grid against a timer to clear real words, get three attempts at the daily game, and compare scores with friends in private groups with daily and all-time leaderboards. A mix of Tetris, Scrabble and Wordle-style groups.">
 <meta name="description" content="Plonk letters. Make words. Beat the clock. A daily word game to play with your friends.">
 <meta name="theme-color" content="#ff4b2b">
-<meta name="plonkle-version" content="2026-12-12.7">
+<meta name="plonkle-version" content="2026-12-12.8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -298,8 +298,8 @@ function grav(){const anim={};for(let c=0;c<C;c++){const col=[];for(let r=R-1;r>
 const full=c=>!!D.g[0][c];
 let pm=0;addEventListener('pointermove',e=>{if(e.pointerType==='mouse')pm++},{passive:true});
 const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)]};
-function botMeta(){const man=D.moves.filter(m=>!m.auto),mouse=man.filter(m=>m.pt==='mouse');return{v:2,paused:Math.round(D.pausedMs||0),limit:Math.round(D.limit||0),wd:!!navigator.webdriver,drops:D.moves.length,manual:man.length,untrusted:man.filter(m=>!m.tr).length,mouse:mouse.length,teleport:mouse.filter(m=>m.pm<=1).length,touch:man.filter(m=>m.pt==='touch').length,keys:man.filter(m=>m.pt==='key').length,med:median(man.map(m=>m.dt))}}
-const looksBot=m=>m.wd||m.untrusted>0||(m.mouse>=10&&m.teleport>=.8*m.mouse);
+function botMeta(){const man=D.moves.filter(m=>!m.auto),mouse=man.filter(m=>m.pt==='mouse');return{v:2,paused:Math.round(D.pausedMs||0),limit:Math.round(D.limit||0),wd:!!navigator.webdriver,drops:D.moves.length,manual:man.length,untrusted:man.filter(m=>!m.tr).length,mouse:mouse.length,teleport:mouse.filter(m=>m.pm<=1).length,touch:man.filter(m=>m.pt==='touch').length,keys:man.filter(m=>m.pt==='key').length,med:median(man.map(m=>m.dt)),fast:man.filter(m=>m.dt<150).length}}
+const looksBot=m=>m.wd||m.untrusted>0||(m.mouse>=10&&m.teleport>=.8*m.mouse)||(m.manual>=20&&m.med<300)||m.fast>=15;
 async function naughty(){D.over=true;D.botted=true;draw();tone(220,.25,'sawtooth',.06);setTimeout(()=>tone(165,.35,'sawtooth',.06),180);buzz([80,60,80]);await sync(true);try{HOME=await api.home();ME=HOME.profile}catch(e){}
  open(`<div class="bot" aria-hidden="true">🤖</div><div class="naughty">Naughty bot!</div><p>This game looked like it was being played by a bot or AI, so it doesn't count.</p><button class="go" data-a="botrestart">Restart</button>`)}
 function drop(c,how={}){if(D.over||D.busy||D.paused)return;
